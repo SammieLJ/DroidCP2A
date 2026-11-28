@@ -1742,6 +1742,91 @@ object VirtualLauncher {
         val taskId: String,
     )
 
+    /**
+     * Apps that decide their layout once per process. WeChat on the supersampled display turns on its two-pane layout (Activity
+     * Embedding split rules registered at process start) and keeps it after the session: on the phone the chat list and the
+     * conversation then share the narrow screen (S24, 2026-11-29: LauncherUI and EmptyActivity each 720 of 1440 px). Removing the
+     * task does not reset it, only a new process does, so the process is restarted after disconnect.
+     * On the car the two panes appear only when the process starts on the ordinary app display and the task then moves to the
+     * supersampled one (S24 on ChairPlay 2026-11-29: cold start on the supersampled display, resizing it, or bouncing the task
+     * between displays all stayed single-pane; start on the app display + move-stack split 1314 | 1314 at 2628 px). That is the
+     * path the first test took by switching supersampling on while WeChat ran. [stageOnAppDisplay] does it on purpose.
+     */
+    private val LAYOUT_LATCHING_PACKAGES = setOf("com.tencent.mm")
+
+    /** Latching apps that ran on the supersampled display this session; their background processes are killed after disconnect. */
+    private val layoutLatchedPackages: MutableSet<String> =
+        java.util.concurrent.ConcurrentHashMap
+            .newKeySet()
+
+    /**
+     * Runs on the disconnect background task after the car tasks are gone. `am kill` only kills processes in the background, so a
+     * WeChat that is open on the phone or holds a call (foreground service) is left alone, and its push process keeps messages
+     * coming. The kill is read back, with one retry while the process state settles after the task removal.
+     */
+    private fun resetLatchedLayouts() {
+        val packages = layoutLatchedPackages.toList()
+        layoutLatchedPackages.clear()
+        for (pkg in packages) restartForLayout(pkg, "the phone layout")
+    }
+
+    /**
+     * First supersampled launch of a latching app this session: restart its process if it runs in the background, start it on
+     * the ordinary app display, wait for its task and move that task to the supersampled display. Returns true when the task
+     * ended up there (the caller then only brings it to the front); false leaves the normal launch path to it.
+     */
+    private fun stageOnAppDisplay(component: ComponentName): Boolean {
+        val pkg = component.packageName
+        if (appDisplayId < 0 || appHiDisplayId < 0) return false
+        if (!restartForLayout(pkg, "the tablet layout on the car")) {
+            logSink?.invoke("LAUNCHER: $pkg still running (in use on the phone?) - launching without the two-pane staging")
+            return false
+        }
+        val started =
+            Shell.exec(
+                "am start $LAUNCHER_INTENT -n ${component.flattenToShortString().asShellArgument()} --display $appDisplayId -f 0x18000000",
+                timeoutMs = 8000,
+            )
+        if (!started.ok) return false
+        val deadline = SystemClock.uptimeMillis() + STAGE_WAIT_MS
+        var taskId: String? = null
+        while (taskId == null && SystemClock.uptimeMillis() < deadline) {
+            Thread.sleep(250)
+            taskId = tasksOf(taskIdsByDisplayPkg(), pkg, appDisplayId).firstOrNull { it.all(Char::isDigit) }
+        }
+        if (taskId == null) {
+            logSink?.invoke("LAUNCHER: $pkg did not show up on the app display within ${STAGE_WAIT_MS}ms - no two-pane staging")
+            return false
+        }
+        Shell.exec("am display move-stack $taskId $appHiDisplayId", timeoutMs = 4000)
+        val moved = tasksOf(taskIdsByDisplayPkg(), pkg, appHiDisplayId).contains(taskId)
+        logSink?.invoke("LAUNCHER: $pkg started on the app display and moved to the supersampled display (task $taskId, moved=$moved)")
+        return moved
+    }
+
+    private const val STAGE_WAIT_MS = 5_000L
+
+    /**
+     * Makes sure the app's main process is not running: kills it if it runs in the background (read back, one retry), so the next
+     * start picks the layout again. Returns true when no process is left (also when none was running).
+     */
+    private fun restartForLayout(
+        pkg: String,
+        purpose: String,
+    ): Boolean {
+        val before = Shell.exec("pidof $pkg", timeoutMs = 2000).output.trim()
+        if (before.isEmpty()) return true
+        var after = before
+        for (attempt in 0 until 2) {
+            if (attempt > 0) Thread.sleep(1_000)
+            Shell.exec("am kill $pkg", timeoutMs = 3000)
+            after = Shell.exec("pidof $pkg", timeoutMs = 2000).output.trim()
+            if (after != before) break
+        }
+        logSink?.invoke("LAUNCHER: restarting $pkg's main process for $purpose (killed=${after != before})")
+        return after.isEmpty()
+    }
+
     @Volatile private var parkedMap: ParkedMap? = null
 
     @Volatile private var detachingDisplays = emptySet<Int>()
@@ -1841,6 +1926,7 @@ object VirtualLauncher {
                                 }
                             }
                             logSink?.invoke("LAUNCHER: removed $removed non-retained head-unit tasks before disconnect")
+                            resetLatchedLayouts()
                         } finally {
                             for (id in releaseIds) {
                                 if (id == retained?.displayId) continue
@@ -2786,6 +2872,8 @@ object VirtualLauncher {
         val targetDisplay = if (wantHi) appHiDisplayId else appDisplayId
         // Another app on the supersampled display gets the app area only, never the strip under the dock
         if (wantHi && component.packageName != ctx?.packageName) setHiWide(false)
+        val firstLatchingLaunch =
+            wantHi && component.packageName in LAYOUT_LATCHING_PACKAGES && layoutLatchedPackages.add(component.packageName)
         // Chat mode: before a chat app launches, set the target display to tablet density (it starts directly in two-pane, without
         // flashing the phone version once); restore for other apps
         if (ctx != null) ChatMode.beforeLaunch(ctx, targetDisplay, component.packageName) { logSink?.invoke(it) }
@@ -2824,6 +2912,7 @@ object VirtualLauncher {
                 }
             }
         }
+        val staged = !onTarget && firstLatchingLaunch && stageOnAppDisplay(component)
         var ok: Boolean
         val result: Shell.Result
         if (isMapPackage(component.packageName)) {
@@ -2833,7 +2922,7 @@ object VirtualLauncher {
         } else {
             val target = component.flattenToShortString()
             result =
-                if (onTarget) {
+                if (onTarget || staged) {
                     Shell.exec("am start $LAUNCHER_INTENT -n ${target.asShellArgument()} --display $targetDisplay", timeoutMs = 8000)
                 } else {
                     // MULTIPLE_TASK: even if the app has a task on another display, force a new instance on the target display
@@ -2843,7 +2932,7 @@ object VirtualLauncher {
                     )
                 }
             ok = result.ok && result.output.contains("Starting:", ignoreCase = true)
-            if (!ok && onTarget) {
+            if (!ok && (onTarget || staged)) {
                 // The reuse path failed (the task may have been moved away by the system): fall back to a fresh MULTIPLE_TASK launch
                 val retry =
                     Shell.exec(
