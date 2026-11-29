@@ -11,7 +11,7 @@
 
 ---
 
-DroidCar is a heavily reworked version of [CarDeck](https://github.com/shaonialife/cardeck). The phone (no root needed) acts as a CarPlay sender: it streams its own car launcher and the apps on your phone to a head unit that supports wireless CarPlay, and touches on the head unit are sent back to the phone. Baidu CarLife, ICCOA CarLink and Android Auto head units have experimental support too, with the same car launcher.
+With DroidCar the phone (no root needed) acts as a CarPlay sender: it streams its own car launcher and the apps on your phone to a head unit that supports wireless CarPlay, and touches on the head unit are sent back to the phone. Baidu CarLife, ICCOA CarLink and Android Auto head units have experimental support too, with the same car launcher.
 
 > **Unofficial project**: not affiliated with Apple Inc. or any car manufacturer, not authorized or certified, and **not an MFi product**. CarPlay and AirPlay are trademarks of Apple Inc., mentioned only to describe compatibility.
 >
@@ -147,7 +147,7 @@ See the [dashboard guide](docs/DASHBOARD-UX.md) for detailed usage and testing; 
 
 ## Credits and upstream
 
-- Based on [shaonialife/cardeck](https://github.com/shaonialife/cardeck). The upstream protocol research, development log and test-bench setup are archived in [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md); protocol details are in [docs/PROTOCOL-NOTES.md](docs/PROTOCOL-NOTES.md).
+- DroidCar started as a fork of [shaonialife/cardeck](https://github.com/shaonialife/cardeck) and has since been heavily reworked. The upstream protocol research, development log and test-bench setup are archived in [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md); protocol details are in [docs/PROTOCOL-NOTES.md](docs/PROTOCOL-NOTES.md).
 - The original CarDeck builds are on the [upstream Releases page](https://github.com/shaonialife/cardeck/releases/latest).
 - Wireless CarPlay adapter (smartBox / Carlinkit) support is ported from [zz85/cardeck](https://github.com/zz85/cardeck) (MIT).
 

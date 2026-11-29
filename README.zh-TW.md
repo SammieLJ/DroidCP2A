@@ -11,7 +11,7 @@
 
 ---
 
-DroidCar 是以 [CarDeck](https://github.com/shaonialife/cardeck) 為基礎大幅改寫的版本。手機（不需 root）扮演 CarPlay 發送端，把自繪的車機桌面與手機上的 App 投到支援無線 CarPlay 的車機上，車機觸控再回傳到手機操作。百度 CarLife、ICCOA CarLink 與 Android Auto 車機也已有實驗性支援，共用同一套車機桌面。
+DroidCar 讓手機（不需 root）扮演 CarPlay 發送端，把自繪的車機桌面與手機上的 App 投到支援無線 CarPlay 的車機上，車機觸控再回傳到手機操作。百度 CarLife、ICCOA CarLink 與 Android Auto 車機也已有實驗性支援，共用同一套車機桌面。
 
 > **非官方專案**：與 Apple Inc. 及任何汽車製造商無關，未獲授權或認證，**不是 MFi 產品**。CarPlay / AirPlay 是 Apple Inc. 的商標，僅用於說明相容目標。
 >
@@ -147,7 +147,7 @@ adb install -r app/build/outputs/apk/standard/debug/app-standard-debug.apk
 
 ## 致謝與上游
 
-- 本專案基於 [shaonialife/cardeck](https://github.com/shaonialife/cardeck)。上游的協定研究、開發紀錄與測試台搭建說明保存在 [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md)，協定細節見 [docs/PROTOCOL-NOTES.md](docs/PROTOCOL-NOTES.md)。
+- DroidCar 最初分支自 [shaonialife/cardeck](https://github.com/shaonialife/cardeck)，之後經過大幅改寫。上游的協定研究、開發紀錄與測試台搭建說明保存在 [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md)，協定細節見 [docs/PROTOCOL-NOTES.md](docs/PROTOCOL-NOTES.md)。
 - 原版 CarDeck 可在[上游 Releases 頁面](https://github.com/shaonialife/cardeck/releases/latest)下載。
 - 無線 CarPlay 轉接盒（smartBox / Carlinkit）支援移植自 [zz85/cardeck](https://github.com/zz85/cardeck)（MIT）。
 
