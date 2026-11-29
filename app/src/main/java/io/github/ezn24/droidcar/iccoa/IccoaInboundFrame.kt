@@ -19,8 +19,10 @@ internal data class IccoaInboundFrame(
             val body = if (encrypted) cipher.decrypt(frame.body) else frame.body
             return IccoaInboundFrame(
                 body,
-                encrypted && port == IccoaLaneServer.CONTROL_PORT &&
-                    frame.category == 1 && frame.method != 23,
+                encrypted &&
+                    port == IccoaLaneServer.CONTROL_PORT &&
+                    frame.category == 1 &&
+                    frame.method != 23,
             )
         }
     }

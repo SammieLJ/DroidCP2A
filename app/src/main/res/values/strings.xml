@@ -66,7 +66,7 @@
     <string name="ui_066" formatted="false">管理桌面应用</string>
     <string name="ui_067" formatted="false">应用超采样</string>
     <string name="ui_068" formatted="false">应用横屏</string>
-    <string name="ui_069" formatted="false">dock 栏设置</string>
+    <string name="ui_069" formatted="false">Dock 栏设置</string>
     <string name="ui_070" formatted="false">默认地图</string>
     <string name="ui_071" formatted="false">显示</string>
     <string name="ui_072" formatted="false">首次使用前请完整阅读。接受后可在主界面底部随时重看。</string>
@@ -370,6 +370,12 @@
     <string name="wp_custom">我的图片</string>
     <string name="wp_pick">从相册</string>
     <string name="wp_same">同深色</string>
+    <string name="wp_menu_title">壁纸</string>
+    <string name="wp_menu_desc">深浅色壁纸与毛玻璃</string>
+    <string name="wp_car_follow_hint">车机显示与手机深浅色一致的那一张。</string>
+    <string name="wp_car_photo_hint">想用自己的照片，请在手机 DroidCar 的「车机」页选择。</string>
+    <string name="wp_glass_title">毛玻璃</string>
+    <string name="wp_glass_desc">Dock、通知横幅与音乐卡片的模糊程度</string>
     <string name="wp_preset_midnight">午夜</string>
     <string name="wp_preset_aurora">极光</string>
     <string name="wp_preset_ember">余烬</string>
@@ -601,4 +607,29 @@
     <string name="fgs_channel_name">DroidCar 连接</string>
     <string name="fgs_title">DroidCar 正在连接车机</string>
     <string name="fgs_text">正在等待或保持与车机的连接，点开应用可中断</string>
+    <string name="pure_black_title">纯黑深色模式</string>
+    <string name="pure_black_desc">深色模式下改用纯黑背景（OLED 更省电）</string>
+    <string name="hero_detail_screen">画面</string>
+    <string name="hero_detail_time">连接时间</string>
+    <string name="hero_detail_audio">声音</string>
+    <string name="hero_dim">暗幕</string>
+    <string name="hero_diag_tools">工具</string>
+    <string name="page_car_title">车机</string>
+    <string name="page_car_subtitle">车机画面、仪表板与自动化</string>
+    <string name="page_diag_title">诊断</string>
+    <string name="page_diag_subtitle">反馈问题时附上日志</string>
+    <string name="hero_audio_car">车机播放中</string>
+    <string name="hero_audio_phone">手机播放</string>
+    <string name="hero_connected_chip">已连接</string>
+    <string name="hotspot_auto_hint">由车机提供，点此可手动输入</string>
+    <string name="sp_back">返回</string>
+    <string name="sp_sec_general">通用</string>
+    <string name="sp_sec_dashboard">仪表盘</string>
+    <string name="sp_sec_video">画面与编码</string>
+    <string name="sp_sec_connection">连接与电源</string>
+    <string name="sp_sec_advanced">高级</string>
+    <string name="sp_ori_orphans">另有 %1$d 个不在列表中的应用仍有横屏残留，点按清除</string>
+    <string name="sp_ori_row_leftover">「%1$s」的系统侧横屏覆盖仍在生效（可能是卸载前的残留）。</string>
+    <string name="rows_on_desktop">在桌面的 App（%1$d）</string>
+    <string name="rows_off_desktop">不在桌面的 App（%1$d）</string>
 </resources>

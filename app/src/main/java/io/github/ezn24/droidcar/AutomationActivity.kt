@@ -53,6 +53,8 @@ class AutomationActivity : AppCompatActivity() {
             },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
         )
+        io.github.ezn24.droidcar.ui.PhoneTheme
+            .apply(this)
         setContentView(root)
         render()
     }
@@ -318,7 +320,7 @@ class AutomationActivity : AppCompatActivity() {
 
         val builder =
             AlertDialog
-                .Builder(this, R.style.DroidCarAppPicker)
+                .Builder(this, R.style.DroidCarPhonePicker)
                 .setTitle(if (index < 0) R.string.md_hooks_add else R.string.md_hooks_edit)
                 .setView(ScrollView(this).apply { addView(form) })
                 .setPositiveButton(R.string.md_hooks_save, null)
@@ -387,7 +389,7 @@ class AutomationActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
                 AlertDialog
-                    .Builder(this, R.style.DroidCarAppPicker)
+                    .Builder(this, R.style.DroidCarPhonePicker)
                     .setTitle(R.string.md_hooks_pick_app)
                     .setItems(apps.map { "${it.second}\n${it.first}" }.toTypedArray()) { _, i -> onPicked(apps[i].first) }
                     .show()

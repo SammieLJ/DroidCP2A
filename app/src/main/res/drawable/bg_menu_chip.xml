@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 设置页菜单项左侧图标片：蓝色圆角 -->
+<!-- Car settings menu icon tile: tinted per item in SettingsActivity (tile colours as on the phone) -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <solid android:color="@color/m3_primary" />
-    <corners android:radius="7dp" />
+    <corners android:radius="8dp" />
 </shape>

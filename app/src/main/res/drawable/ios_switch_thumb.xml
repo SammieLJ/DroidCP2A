@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS switch knob: white disc with a soft shadow, 2dp inset in the 31dp track -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="31dp" android:height="31dp">
+        <shape android:shape="oval">
+            <solid android:color="@android:color/transparent" />
+        </shape>
+    </item>
+    <item android:left="2dp" android:top="3dp" android:right="2dp" android:bottom="1dp">
+        <shape android:shape="oval">
+            <solid android:color="#26000000" />
+        </shape>
+    </item>
+    <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+        <shape android:shape="oval">
+            <solid android:color="#FFFFFFFF" />
+        </shape>
+    </item>
+</layer-list>

@@ -20,6 +20,8 @@ import io.github.ezn24.droidcar.launcher.settings.SettingsToastHost
 class PhoneSettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        io.github.ezn24.droidcar.ui.PhoneTheme
+            .apply(this)
         setContentView(R.layout.activity_phone_settings)
         findViewById<ImageView>(R.id.btnBack).setOnClickListener { finish() }
 
@@ -50,6 +52,20 @@ class PhoneSettingsActivity : AppCompatActivity() {
             holder.itemView.setOnClickListener {
                 SettingsContentActivity.start(this@PhoneSettingsActivity, item)
             }
+            // Same connected-group segments as the Car tab (the row layout itself has no card background)
+            val last = SettingsMenus.ALL.lastIndex
+            val density = resources.displayMetrics.density
+            val big = 22 * density
+            val small = 8 * density
+            val top = if (position == 0) big else small
+            val bottom = if (position == last) big else small
+            holder.itemView.background =
+                android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadii = floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom)
+                    setColor(getColor(R.color.m3_surface_low))
+                    setStroke(density.toInt().coerceAtLeast(1), getColor(R.color.m3_hairline))
+                }
+            (holder.itemView.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin = if (position == 0) 0 else (3 * density).toInt()
         }
     }
 
@@ -72,6 +88,8 @@ class SettingsContentActivity :
         // Panel colors come from theme attributes (panel*): phone and head unit (portrait forwarding) both follow the phone's light/dark mode and system accent
         super.onCreate(savedInstanceState)
         val menuId = intent.getIntExtra(EXTRA_MENU, SettingsMenus.DESKTOP)
+        io.github.ezn24.droidcar.ui.PhoneTheme
+            .apply(this)
         setContentView(R.layout.activity_settings_content)
         findViewById<ImageView>(R.id.btnBack).setOnClickListener { finish() }
         findViewById<TextView>(R.id.contentTitle).text = SettingsMenus.titleOf(menuId)

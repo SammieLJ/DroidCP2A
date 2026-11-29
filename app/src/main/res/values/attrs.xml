@@ -15,4 +15,9 @@
     <attr name="panelWarnBg" format="color" />
     <attr name="panelDanger" format="color" />
     <attr name="panelDangerBg" format="color" />
+    <!-- Dark surface tones (lStar of res/color-night/m3_surface*.xml); ThemeOverlay.DroidCar.PureBlack lowers them -->
+    <attr name="dcSurfaceL" format="float" />
+    <attr name="dcSurfaceLowL" format="float" />
+    <attr name="dcSurfaceHighL" format="float" />
+    <attr name="dcSurfaceHighestL" format="float" />
 </resources>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- CarPlay 侧栏（左侧竖条）：顶部时间+电量，中部运行中应用，底部回桌面。
      尺寸用 dp：数值 = 设计原型 px ÷ 2.625（设计基准 1160×540@420dpi——
-     dock 48dp=126px、时钟 22px，见 design/launcher-proto.html）。dock 虚拟屏
+     dock 48dp=126px、时钟 22px，设计基准 1160x540 @ 420dpi）。dock 虚拟屏
      密度由 SessionController 按画布短边等比下发（VirtualLauncher.DOCK_WIDTH_DP
      注释）：高分辨率车机上随密度等比放大，占比与奥迪基准一致。
      字号不在 XML 里写死：DockActivity 按「设计 px × designScale」以 PX 设置

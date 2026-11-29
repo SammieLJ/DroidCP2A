@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Dialog
 import android.view.ViewGroup
 import androidx.appcompat.app.AlertDialog
+import io.github.ezn24.droidcar.R
 import java.lang.ref.WeakReference
 
 /**
@@ -40,6 +41,7 @@ object PanelWindow {
         onResize: ((Activity) -> Unit)? = null,
     ) {
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setWindowAnimations(R.style.DroidCarDialogPop)
         sizeTo(dialog, activity, heightFraction)
         register(dialog, heightFraction, onResize)
     }

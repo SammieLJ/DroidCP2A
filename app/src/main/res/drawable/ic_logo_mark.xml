@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DroidCar mark: front-view car with two signal arcs, primary -> tertiary gradient (design canvas option C) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="30dp" android:height="30dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeWidth="1.7" android:strokeLineCap="round" android:pathData="M8.2,4.6 A5.6,5.6 0 0 1 15.8,4.6 M10,6.6 A3,3 0 0 1 14,6.6">
+        <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="4" android:startY="2" android:endX="20" android:endY="22" android:startColor="@color/m3_primary" android:endColor="@color/m3_tertiary" /></aapt:attr>
+    </path>
+    <path android:fillType="evenOdd" android:pathData="M5.4,12.2 L6.8,9 A2,2 0 0 1 8.6,7.8 H15.4 A2,2 0 0 1 17.2,9 L18.6,12.2 Z M3.6,14.2 A2,2 0 0 1 5.6,12.2 H18.4 A2,2 0 0 1 20.4,14.2 V17.5 A1,1 0 0 1 19.4,18.5 H4.6 A1,1 0 0 1 3.6,17.5 Z M5.9,15.4 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0 Z M15.9,15.4 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0 Z M5,18.5 H8 V20 A1,1 0 0 1 7,21 H6 A1,1 0 0 1 5,20 Z M16,18.5 H19 V20 A1,1 0 0 1 18,21 H17 A1,1 0 0 1 16,20 Z">
+        <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="4" android:startY="2" android:endX="20" android:endY="22" android:startColor="@color/m3_primary" android:endColor="@color/m3_tertiary" /></aapt:attr>
+    </path>
+</vector>

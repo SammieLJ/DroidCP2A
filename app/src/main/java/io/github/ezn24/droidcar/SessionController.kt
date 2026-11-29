@@ -650,6 +650,10 @@ object SessionController {
                 log = { line -> appendLog(line) }
             }
             io.github.ezn24.droidcar.nav.NavAccessibilityService.log = { line -> appendLog(line) }
+            io.github.ezn24.droidcar.nav.AmapAutoSource.apply {
+                log = { line -> appendLog(line) }
+                register(context)
+            }
             val wifiCredentialHook: (Iap2SenderSession.WifiConfiguration) -> Unit =
                 { wifi -> onWifiCredentials(wifi) }
             // Target head unit is read dynamically: a choice takes effect on the next connect attempt / next inbound connection, no link restart needed
@@ -3393,7 +3397,7 @@ object SessionController {
                                     pendingVideoW = streamW
                                     pendingVideoH = streamH
                                     // The dock screen density scales with the canvas short side (design baseline 1160x540@420dpi,
-                                    // see design/launcher-proto.html: dock 48dp=126px): on high-resolution
+                                    // design base 1160x540 @ 420 dpi, dock 48dp=126px): on high-resolution
                                     // head units (bench 2320x1080 = 2x) the dock text/icons scale up in the same proportion as on the Audi
                                     // - it used to be fixed at 420dpi, so the dock looked half-size relative to the canvas (2026-10-17).
                                     // Capped at 4x (4K-class canvas).

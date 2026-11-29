@@ -40,4 +40,25 @@
     <color name="m3_switch_thumb_off">@android:color/system_neutral2_500</color>
     <color name="m3_plate">#FFFFFF</color>
     <color name="m3_warn_container">#FBEBC4</color>
+    <color name="m3_tertiary">@android:color/system_accent3_600</color>
+    <!-- iOS system colours for the car screens (UIKit dynamic colours, light), 2026-11-29: the car side gets its own iOS-like design -->
+    <color name="ios_bg_grouped">#FFF2F2F7</color>
+    <color name="ios_cell">#FFFFFFFF</color>
+    <color name="ios_sidebar">#FFF2F2F7</color>
+    <color name="ios_label">#FF000000</color>
+    <color name="ios_label_secondary">#993C3C43</color>
+    <color name="ios_label_tertiary">#4D3C3C43</color>
+    <color name="ios_separator">#4A3C3C43</color>
+    <color name="ios_fill">#1F767680</color>
+    <color name="ios_fill_strong">#FFE9E9EA</color>
+    <color name="ios_segment_sel">#FFFFFFFF</color>
+    <color name="ios_pressed">#14000000</color>
+    <color name="ios_blue">#FF007AFF</color>
+    <color name="ios_green">#FF34C759</color>
+    <color name="ios_red">#FFFF3B30</color>
+    <color name="ios_orange">#FFFF9500</color>
+    <color name="ios_purple">#FFAF52DE</color>
+    <color name="ios_teal">#FF30B0C7</color>
+    <color name="ios_indigo">#FF5856D6</color>
+    <color name="ios_gray">#FF8E8E93</color>
 </resources>

@@ -15,3 +15,5 @@ ktlint_standard_no-consecutive-comments = disabled
 # Keep explicit imports, never collapse them into wildcard imports
 ij_kotlin_name_count_to_use_star_import = 2147483647
 ij_kotlin_name_count_to_use_star_import_with_prefix = 2147483647
+# Compose: @Composable functions are named like types (PhoneApp, HeroCard)
+ktlint_function_naming_ignore_when_annotated_with = Composable

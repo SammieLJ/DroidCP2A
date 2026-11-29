@@ -73,10 +73,28 @@ class SettingsActivity :
                 R.id.menuDock,
                 R.id.menuDefaultMap,
                 R.id.menuDisplay,
+                R.id.menuWallpaper,
             )
         ids.forEach { id -> menus.add(findViewById<LinearLayout>(id)) }
+        // iPad Settings look (2026-11-29): each row has its own system-colour icon tile with a white glyph
+        val tiles =
+            listOf(
+                R.color.ios_indigo,
+                R.color.ios_orange,
+                R.color.ios_purple,
+                R.color.ios_gray,
+                R.color.ios_green,
+                R.color.ios_blue,
+                R.color.ios_teal,
+            )
         menus.forEachIndexed { index, menu ->
             menu.setOnClickListener { showMenu(index) }
+            (menu.getChildAt(0) as? android.widget.ImageView)?.apply {
+                backgroundTintList = getColorStateList(tiles[index % tiles.size])
+                imageTintList =
+                    android.content.res.ColorStateList
+                        .valueOf(android.graphics.Color.WHITE)
+            }
         }
     }
 
@@ -91,6 +109,7 @@ class SettingsActivity :
         val fragment = fragmentFor(index)
         supportFragmentManager
             .beginTransaction()
+            .setCustomAnimations(R.anim.ios_push_in, R.anim.ios_push_out)
             .replace(R.id.settingsContainer, fragment)
             .commit()
     }
@@ -106,25 +125,20 @@ class SettingsActivity :
                 is DockPanelFragment -> SettingsMenus.DOCK
                 is DefaultMapPanelFragment -> SettingsMenus.DEFAULT_MAP
                 is DisplayPanelFragment -> SettingsMenus.DISPLAY
+                is io.github.ezn24.droidcar.launcher.settings.WallpaperPanelFragment -> SettingsMenus.WALLPAPER
                 else -> 0
             }
         showMenu(index)
     }
 
+    /** The selected row fills with the system blue and turns its label white; the others grey while pressed. */
     private fun applyMenuStyle(index: Int) {
-        val ripple =
-            runCatching {
-                val out = android.util.TypedValue()
-                theme.resolveAttribute(android.R.attr.selectableItemBackground, out, true)
-                getDrawable(out.resourceId)
-            }.getOrNull()
         menus.forEachIndexed { i, menu ->
-            menu.background = if (i == index) getDrawable(R.drawable.bg_menu_item) else ripple
+            menu.background = getDrawable(if (i == index) R.drawable.ios_sidebar_sel else R.drawable.ios_row)
             for (c in 0 until menu.childCount) {
                 val child = menu.getChildAt(c)
                 if (child is TextView) {
-                    child.setTextColor(getColor(if (i == index) R.color.m3_on_sec_container else R.color.m3_on_var))
-                    child.paint.isFakeBoldText = i == index
+                    child.setTextColor(if (i == index) android.graphics.Color.WHITE else getColor(R.color.ios_label))
                 }
             }
         }

@@ -11,7 +11,7 @@ import android.view.animation.LinearInterpolator
 import io.github.ezn24.droidcar.R
 
 /**
- * Hero-card "connection status" visual (recreates the waves SVG of design/phone-ui-proto.html):
+ * Hero-card "connection status" visual:
  * outer dashed orbit + three WiFi-like signal arcs centered on straight up, 45 degrees to each side.
  * Three states:
  *  IDLE       still gray arcs

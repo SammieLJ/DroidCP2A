@@ -2,6 +2,8 @@ plugins {
     id("com.android.application") version "8.7.3" apply false
     id("org.jetbrains.kotlin.android") version "2.0.21" apply false
     id("org.jetbrains.kotlin.jvm") version "2.0.21" apply false
+    // Compose compiler (phone UI, 2026-11-29 redesign after Morphe); its version follows Kotlin
+    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
     id("com.diffplug.spotless") version "7.2.1"
 }
 

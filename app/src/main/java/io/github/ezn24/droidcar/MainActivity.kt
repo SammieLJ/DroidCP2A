@@ -1,7 +1,6 @@
 package io.github.ezn24.droidcar
 
 import android.Manifest
-import android.animation.ObjectAnimator
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.ClipData
@@ -16,18 +15,14 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.text.method.ScrollingMovementMethod
 import android.view.View
 import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.SwitchCompat
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.DrawableCompat
 import io.github.ezn24.droidcar.bt.AdapterMode
 import io.github.ezn24.droidcar.bt.BtProfiles
 import io.github.ezn24.droidcar.bt.TargetDevicePrefs
@@ -48,7 +43,6 @@ import io.github.ezn24.droidcar.shizuku.ShizukuGate
 import io.github.ezn24.droidcar.ui.DarkMessageDialog
 import io.github.ezn24.droidcar.ui.PanelWindow
 import io.github.ezn24.droidcar.ui.ScreenDimmer
-import io.github.ezn24.droidcar.ui.SignalWavesView
 import io.github.ezn24.droidcar.ui.UiStrings
 import io.github.ezn24.droidcar.ui.WallpaperStore
 import io.github.ezn24.droidcar.util.Bg
@@ -56,7 +50,7 @@ import io.github.ezn24.droidcar.util.LogExporter
 import java.util.Locale
 
 /**
- * Phone-side UI (Material 3 dark rework, design mock design/phone-ui-proto.html):
+ * Phone-side home screen. Since 2026-11-29 its UI is Compose (phone/PhoneScreens.kt, after Morphe Manager) reading phone/PhoneUi.kt, which this Activity writes:
  * the hero card carries connection state and the primary action; connection prerequisites are a checklist; Shell state and logs are collapsed.
  * The session pipeline (objects, log buffer) is owned entirely by [SessionController]; the Activity only attaches to it:
  * destroy/recreate does not affect the session, logs resume on re-entry, and connection state is reconciled by a 1s poll.
@@ -77,50 +71,60 @@ class MainActivity : AppCompatActivity() {
         const val TAB_CONNECT = 0
         const val TAB_CAR = 1
         const val TAB_DIAG = 2
+        const val HERO_FADE_MS = 320
 
         /** Key of the "From gallery" option in the wallpaper strip (not a real source). */
         const val PICK_KEY = "pick"
     }
 
-    private lateinit var deviceSubtitle: TextView
-    private lateinit var shizukuChip: TextView
-    private lateinit var shizukuDesc: TextView
-    private lateinit var shizukuBadge: TextView
-    private lateinit var signalWaves: SignalWavesView
-    private lateinit var hubPlate: FrameLayout
-    private lateinit var hubCar: ImageView
-    private lateinit var hubCaption: TextView
-    private lateinit var heroStateText: TextView
-    private lateinit var btnResidualCleanup: TextView
-    private lateinit var heroSubline: TextView
-    private lateinit var heroStats: TextView
-    private lateinit var heroProgress: View
-    private lateinit var ctaButton: LinearLayout
-    private lateinit var ctaIcon: ImageView
-    private lateinit var ctaLabel: TextView
-    private lateinit var audioTag: TextView
-    private lateinit var readyCount: TextView
-    private lateinit var ssidInput: EditText
-    private lateinit var btDesc: TextView
-    private lateinit var btBadge: TextView
-    private lateinit var btnPickTarget: TextView
-    private lateinit var audioDesc: TextView
-    private lateinit var btnAudio: TextView
-    private lateinit var switchAlwaysOn: androidx.appcompat.widget.SwitchCompat
-    private lateinit var advBody: View
-    private lateinit var advChevron: ImageView
-    private lateinit var shellStateText: TextView
-    private lateinit var logBody: View
-    private lateinit var logChevron: ImageView
-    private lateinit var switchLog: androidx.appcompat.widget.SwitchCompat
-    private lateinit var logText: TextView
-    private lateinit var snackbar: TextView
-    private lateinit var appVersionFooter: TextView
+    /** Observable state of the Compose home screen (phone/PhoneUi.kt); the logic below writes it. */
+    private val ui =
+        io.github.ezn24.droidcar.phone
+            .PhoneUiModel()
+    private val deviceSubtitle =
+        io.github.ezn24.droidcar.phone
+            .UiText()
+    private val shizukuChip =
+        io.github.ezn24.droidcar.phone
+            .UiText()
+    private val shizukuDesc = ui.shizukuDesc
+    private val shizukuBadge = ui.shizukuBadge
+    private val heroStateText = ui.heroStateText
+    private val btnResidualCleanup = ui.residualCleanup
+    private val heroSubline = ui.heroSubline
+    private val heroStats = ui.heroStats
+    private val heroProgress = ui.heroProgress
+    private val audioTag =
+        io.github.ezn24.droidcar.phone
+            .UiText()
+    private val readyCount = ui.readyCount
+
+    /** The hotspot SSID field (Compose text field state), with the EditText calls the logic uses. */
+    private val ssidInput =
+        object {
+            val text: String get() = ui.ssid
+
+            fun setText(value: CharSequence) {
+                ui.ssid = value.toString()
+            }
+        }
+    private val btDesc = ui.btDesc
+    private val btBadge = ui.btBadge
+    private val btnPickTarget = ui.pickTarget
+    private val audioDesc =
+        io.github.ezn24.droidcar.phone
+            .UiText()
+    private val btnAudio =
+        io.github.ezn24.droidcar.phone
+            .UiAction()
+    private val switchAlwaysOn = ui.alwaysOn
+    private val shellStateText = ui.shellState
+    private val switchLog = ui.logEnabled
+    private val appVersionFooter = ui.appVersion
 
     // ---- Hero card state machine (reconciled against SessionController by a 1s poll) ----
     private var heroState: HeroState? = null
     private var connectedAt = 0L
-    private var hubBlink: ObjectAnimator? = null
 
     // Startup residual-display check in progress (hero card shows "checking"); residuals whose cleanup was deferred
     // are kept in pendingResidualDisplays, and the "clean up residual displays" button next to the status can retrigger it
@@ -832,66 +836,26 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        // Compose home screen (2026-11-29 redesign after Morphe): edge to edge, the pages run under the system bars
+        enableEdgeToEdge()
+        ui.pureBlack =
+            io.github.ezn24.droidcar.ui.PhoneTheme
+                .pureBlack(this)
+        ui.tab = (savedInstanceState?.getInt(KEY_TAB, TAB_CONNECT) ?: TAB_CONNECT).coerceIn(TAB_CONNECT, TAB_DIAG)
+        setContent {
+            io.github.ezn24.droidcar.phone
+                .PhoneApp(ui)
+        }
         // Rotation/recreate: reuse the original countdown deadline (onResume resumes the dialog from it)
         disclaimerDeadlineAt = savedInstanceState?.getLong(KEY_DISCLAIMER_DEADLINE, 0L) ?: 0L
 
-        appVersionFooter = findViewById(R.id.appVersionFooter)
         appVersionFooter.text = "DroidCar v${BuildConfig.VERSION_NAME}"
-        deviceSubtitle = findViewById(R.id.deviceSubtitle)
-        shizukuChip = findViewById(R.id.shizukuChip)
-        shizukuDesc = findViewById(R.id.shizukuDesc)
-        shizukuBadge = findViewById(R.id.shizukuBadge)
-        signalWaves = findViewById(R.id.signalWaves)
-        hubPlate = findViewById(R.id.hubPlate)
-        hubCar = findViewById(R.id.hubCar)
-        hubCaption = findViewById(R.id.hubCaption)
-        heroStateText = findViewById(R.id.heroStateText)
-        btnResidualCleanup = findViewById(R.id.btnResidualCleanup)
+        deviceSubtitle.text = deviceName()
         btnResidualCleanup.setOnClickListener {
             pendingResidualDisplays?.let { promptResidualDisplays(it) }
         }
-        heroSubline = findViewById(R.id.heroSubline)
-        heroStats = findViewById(R.id.heroStats)
-        heroProgress = findViewById(R.id.heroProgress)
-        ctaButton = findViewById(R.id.ctaButton)
-        ctaIcon = findViewById(R.id.ctaIcon)
-        ctaLabel = findViewById(R.id.ctaLabel)
-        audioTag = findViewById(R.id.audioTag)
-        readyCount = findViewById(R.id.readyCount)
-        ssidInput = findViewById(R.id.ssidInput)
-        btDesc = findViewById(R.id.btDesc)
-        btBadge = findViewById(R.id.btBadge)
-        btnPickTarget = findViewById(R.id.btnPickTarget)
-        audioDesc = findViewById(R.id.audioDesc)
-        btnAudio = findViewById(R.id.btnAudio)
-        switchAlwaysOn = findViewById(R.id.switchAlwaysOn)
-        advBody = findViewById(R.id.advBody)
-        advChevron = findViewById(R.id.advChevron)
-        shellStateText = findViewById(R.id.shellStateText)
-        logBody = findViewById(R.id.logBody)
-        logChevron = findViewById(R.id.logChevron)
-        switchLog = findViewById(R.id.switchLog)
-        logText = findViewById(R.id.logText)
-        snackbar = findViewById(R.id.snackbar)
-
-        deviceSubtitle.text = deviceName()
-        logText.movementMethod = ScrollingMovementMethod()
-        // The console sits inside a long-page ScrollView: on touch-down ask the parent not to intercept vertical gestures, otherwise it cannot be scrolled by hand
-        logText.setOnTouchListener { v, event ->
-            when (event.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN ->
-                    v.parent.requestDisallowInterceptTouchEvent(true)
-                android.view.MotionEvent.ACTION_MOVE,
-                android.view.MotionEvent.ACTION_UP,
-                -> updateLogBottomButton()
-            }
-            false
-        }
-        findViewById<ImageView>(R.id.btnLogBottom).setOnClickListener {
-            // Jump to the bottom: auto-follow resumes after the scroll
-            scrollConsoleToBottom()
-        }
+        btnResidualCleanup.visibility = View.GONE
+        btnResidualCleanup.text = UiStrings.text(R.string.ui_006)
 
         // Shizuku permission result: refresh the status row and hero subtitle immediately; if the user came here via the
         // "request permission" guidance (pendingShizukuThenConnect), continue straight to the audio choice once granted.
@@ -975,17 +939,6 @@ class MainActivity : AppCompatActivity() {
         renderConsole(SessionController.logText())
 
         setUpUiControls()
-        setUpTabs(savedInstanceState?.getInt(KEY_TAB, TAB_CONNECT) ?: TAB_CONNECT)
-        // Starting in landscape does not trigger onConfigurationChanged, so lay out once here for the current orientation.
-        // On the first call contentArea is unmeasured (width=0, only a screen-width estimate is possible),
-        // so recompute precisely once layout completes, to avoid the hero card width and right-column inset being a few pixels off.
-        val startLandscape =
-            resources.configuration.orientation ==
-                android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        applyContentLayout(startLandscape)
-        findViewById<android.widget.FrameLayout>(R.id.contentArea).post {
-            if (!isFinishing && !isDestroyed) applyContentLayout(startLandscape)
-        }
 
         // First run: the setup guide walks through the disclaimer, permissions and the main options (it handles the disclaimer itself)
         if (savedInstanceState == null &&
@@ -1029,21 +982,6 @@ class MainActivity : AppCompatActivity() {
                 )
     }
 
-    /** Hides a list row and the 1dp divider that separates it from its neighbour (the one before it, else the one after). */
-    private fun hideRowWithDivider(row: View) {
-        row.visibility = View.GONE
-        val parent = row.parent as? android.view.ViewGroup ?: return
-        val index = parent.indexOfChild(row)
-
-        fun isDivider(view: View?) = view != null && view.javaClass == View::class.java
-        val before = parent.getChildAt(index - 1)
-        val after = parent.getChildAt(index + 1)
-        when {
-            isDivider(before) -> before.visibility = View.GONE
-            isDivider(after) -> after.visibility = View.GONE
-        }
-    }
-
     /** Tail of onCreate's UI initialization: switches/buttons/collapsible cards (session logic unchanged, just attached to the new UI). */
     private fun setUpUiControls() {
         val preferences = getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -1053,23 +991,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         // ---- Disclaimer (read-only review) ----
-        findViewById<LinearLayout>(R.id.btnDisclaimer).setOnClickListener {
-            showDisclaimer(requireAcceptance = false)
-        }
+        ui.onDisclaimer = { showDisclaimer(requireAcceptance = false) }
 
         // ---- Remote-debug entry: shown only when the remote debug build has the component (resolves to null in the standard build, always hidden;
         // main code references no bridge class and detects the component instead, so debug code never leaks into the standard artifact) ----
         val bridgeSetup =
             Intent().setClassName(packageName, "io.github.ezn24.droidcar.bridge.BridgeSetupActivity")
         if (packageManager.resolveActivity(bridgeSetup, 0) != null) {
-            findViewById<LinearLayout>(R.id.btnBridgeSetup).visibility = View.VISIBLE
-            findViewById<LinearLayout>(R.id.btnBridgeSetup).setOnClickListener {
-                startActivity(bridgeSetup)
-            }
+            ui.bridgeVisible = true
+            ui.onBridge = { startActivity(bridgeSetup) }
         }
 
         // ---- Shizuku status row: when not ready, tapping it shows the guidance (same text as when "start connection" is blocked) ----
-        findViewById<LinearLayout>(R.id.rowShizuku).setOnClickListener {
+        ui.onShizukuRow = {
             val state = ShizukuGate.state(this)
             if (state == ShizukuGate.State.READY) {
                 snack(
@@ -1112,7 +1046,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         // ---- Hero card primary action ----
-        ctaButton.setOnClickListener {
+        ui.onCta = {
             when (heroState) {
                 HeroState.CONNECTED -> promptDisconnect()
                 // Prechecks: Shizuku (hard dependency) -> Bluetooth permission/switch -> audio choice
@@ -1124,7 +1058,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         // ---- Connection prerequisites ----
-        findViewById<TextView>(R.id.btnWifi).setOnClickListener {
+        ui.onWifi = {
             val ssid = ssidInput.text.toString().trim()
             // Manual fallback when auto-join is unavailable: the password goes to the clipboard, paste it in the system WLAN page
             val psk = SessionController.lastWifiPsk
@@ -1162,11 +1096,22 @@ class MainActivity : AppCompatActivity() {
         // ---- Head-unit display ----
         // Connection-page switches: head-unit audio (replaces the pre-connect dialog), and whether to wait for a reconnect after the head unit disconnects
         // The former "car audio" switch row (sound is always on now) is "play music when connected"
-        findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.switchCarAudio).apply {
+        ui.autoPlay.apply {
             isChecked = DisplayPrefs.autoPlayOnConnect(this@MainActivity)
             setOnCheckedChangeListener { _, checked -> DisplayPrefs.setAutoPlayOnConnect(this@MainActivity, checked) }
         }
-        findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.switchWaitReconnect).apply {
+        ui.pureBlackToggle.apply {
+            isChecked =
+                io.github.ezn24.droidcar.ui.PhoneTheme
+                    .pureBlack(this@MainActivity)
+            setOnCheckedChangeListener { _, checked ->
+                io.github.ezn24.droidcar.ui.PhoneTheme
+                    .setPureBlack(this@MainActivity, checked)
+                // The Compose theme follows at once; other phone screens pick it up when they open
+                ui.pureBlack = checked
+            }
+        }
+        ui.waitReconnect.apply {
             isChecked =
                 io.github.ezn24.droidcar.launcher.settings.DisplayPrefs
                     .waitForReconnect(this@MainActivity)
@@ -1175,22 +1120,22 @@ class MainActivity : AppCompatActivity() {
                     .setWaitForReconnect(this@MainActivity, checked)
             }
         }
-        findViewById<SwitchCompat>(R.id.switchCarAssistiveDot).apply {
+        ui.assistiveDot.apply {
             isChecked = AssistiveDot.enabled(this@MainActivity)
             setOnCheckedChangeListener { _, checked -> AssistiveDot.setEnabled(this@MainActivity, checked) }
         }
-        findViewById<SwitchCompat>(R.id.switchClusterNavigation).apply {
+        ui.clusterNavigation.apply {
             isChecked = NavAccessibilityAccess.enabledByUser(this@MainActivity)
             setOnCheckedChangeListener { _, checked -> setClusterNavigationEnabled(checked) }
         }
-        findViewById<SwitchCompat>(R.id.switchCarNotifications).apply {
+        ui.carNotifications.apply {
             isChecked = DisplayPrefs.showCarNotifications(this@MainActivity)
             setOnCheckedChangeListener { _, checked ->
                 DisplayPrefs.setShowCarNotifications(this@MainActivity, checked)
                 if (checked) ensureNotificationAccessAsync()
             }
         }
-        findViewById<LinearLayout>(R.id.rowDim).setOnClickListener {
+        ui.onDim = dim@{
             if (!ScreenDimmer
                     .isAttached()
             ) {
@@ -1198,27 +1143,18 @@ class MainActivity : AppCompatActivity() {
                     UiStrings
                         .text(R.string.screen_036),
                 )
-                return@setOnClickListener
+                return@dim
             }
             ScreenDimmer
                 .enterDimNow()
             log("DIMMER: manual fake screen-off (tap the screen to restore)")
         }
 
-        // Removed 2026-11-26: "car audio" (always on now) with its readiness row (Shizuku captures sound without a screen-capture
-        // grant) and "fake screen-off now" (the dim cover comes on by itself). Hidden with the divider next to each row.
-        hideRowWithDivider(findViewById<View>(R.id.rowDim))
-        hideRowWithDivider(btnAudio.parent as View)
-
         buildWallpaperStrips()
 
-        // ---- Collapsible cards: advanced / log ----
-        bindExpandable(R.id.advHeader, advBody, advChevron)
-        bindExpandable(R.id.logHeader, logBody, logChevron)
-
         // ---- Global Shell state ----
-        findViewById<View>(R.id.btnShellRefresh).setOnClickListener { refreshShellState() }
-        findViewById<View>(R.id.btnShellReset).setOnClickListener { resetShellState() }
+        ui.onShellRefresh = { refreshShellState() }
+        ui.onShellReset = { resetShellState() }
         refreshShellState(startupCheck = true)
 
         // ---- Log switch (default on; when off nothing is collected or rendered; the choice is persisted) ----
@@ -1231,20 +1167,20 @@ class MainActivity : AppCompatActivity() {
             preferences.edit().putBoolean("logEnabled", checked).apply()
             renderConsole(SessionController.logText())
         }
-        findViewById<ImageView>(R.id.btnClearLog).setOnClickListener {
+        ui.onClearLog = {
             // After clearing the buffer a re-render must be explicit: the log callback has append-only semantics, so the clearLog
             // notification cannot clear the UI (see the SessionController.clearLog comment, root cause of "tapped but nothing happened")
             SessionController.clearLog()
             renderConsole(SessionController.logText())
         }
-        findViewById<ImageView>(R.id.btnCopyLog).setOnClickListener {
+        ui.onCopyLog = copy@{
             val text = SessionController.logText()
             if (text.isEmpty()) {
                 snack(
                     UiStrings
                         .text(R.string.screen_039),
                 )
-                return@setOnClickListener
+                return@copy
             }
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(
@@ -1256,12 +1192,9 @@ class MainActivity : AppCompatActivity() {
             )
             snack(UiStrings.format(R.string.logs_copied, text.length))
         }
-        findViewById<ImageView>(R.id.btnExportLog).setOnClickListener { exportLogFile() }
-        // Long-press exports the full history: by default only this launch is exported; fetch history on demand when it is large
-        findViewById<ImageView>(R.id.btnExportLog).setOnLongClickListener {
-            exportLogFile(LogExporter.Scope.ALL)
-            true
-        }
+        ui.onExportLog = { exportLogFile() }
+        // The full history (not only this launch) stays one long press away
+        ui.onExportAllLogs = { exportLogFile(LogExporter.Scope.ALL) }
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) !=
             PackageManager.PERMISSION_GRANTED
@@ -1278,10 +1211,10 @@ class MainActivity : AppCompatActivity() {
         buildCarMenu()
 
         // ---- Head-unit screenshot (the whole composited picture) ----
-        findViewById<View>(R.id.btnSessionHooks).setOnClickListener {
+        ui.onAutomation = {
             startActivity(android.content.Intent(this, AutomationActivity::class.java))
         }
-        findViewById<View>(R.id.btnCarScreenshot).setOnClickListener {
+        ui.onScreenshot = {
             io.github.ezn24.droidcar.util.CarScreenshot.capture(this) { result ->
                 runOnUiThread {
                     if (result == null) {
@@ -1321,22 +1254,6 @@ class MainActivity : AppCompatActivity() {
         log(
             "Test bench: pair the two phones over Bluetooth -> run xcertplay wireless mode on the spare phone -> tap \"Start connection\" and wait for it to connect back",
         )
-    }
-
-    private fun bindExpandable(
-        headerId: Int,
-        body: View,
-        chevron: ImageView,
-    ) {
-        findViewById<View>(headerId).setOnClickListener {
-            val opening = body.visibility != View.VISIBLE
-            body.visibility = if (opening) View.VISIBLE else View.GONE
-            chevron
-                .animate()
-                .rotation(if (opening) 180f else 0f)
-                .setDuration(250L)
-                .start()
-        }
     }
 
     // ==================== Hero card state machine ====================
@@ -1427,40 +1344,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyHeroState(s: HeroState) {
-        signalWaves.setState(
+        ui.heroPhase =
             when (s) {
-                HeroState.IDLE -> SignalWavesView.State.IDLE
-                HeroState.CONNECTING -> SignalWavesView.State.CONNECTING
-                HeroState.CONNECTED -> SignalWavesView.State.CONNECTED
-            },
-        )
-        val (plateColor, carColor) =
-            when (s) {
-                HeroState.IDLE -> getColor(R.color.m3_surface_high) to getColor(R.color.m3_on_var)
-                HeroState.CONNECTING ->
-                    getColor(R.color.m3_pri_container) to getColor(R.color.m3_on_pri_container)
-                HeroState.CONNECTED -> getColor(R.color.m3_primary) to getColor(R.color.m3_on_primary)
+                HeroState.IDLE -> io.github.ezn24.droidcar.phone.HeroPhase.IDLE
+                HeroState.CONNECTING -> io.github.ezn24.droidcar.phone.HeroPhase.CONNECTING
+                HeroState.CONNECTED -> io.github.ezn24.droidcar.phone.HeroPhase.CONNECTED
             }
-        hubPlate.background.mutate().setTint(plateColor)
-        hubCar.setColorFilter(carColor)
-        hubCaption.setTextColor(
-            getColor(if (s == HeroState.IDLE) R.color.m3_mono_dim else R.color.m3_hub_caption),
-        )
-
-        hubBlink?.cancel()
-        hubBlink = null
-        hubCar.alpha = 1f
-        if (s == HeroState.CONNECTING) {
-            hubBlink =
-                ObjectAnimator.ofFloat(hubCar, View.ALPHA, 1f, 0.45f).apply {
-                    duration = 1_200L
-                    repeatCount = ObjectAnimator.INFINITE
-                    repeatMode = ObjectAnimator.REVERSE
-                    start()
-                }
-            if (!uiResumed || ScreenDimmer.isCovering()) hubBlink?.pause()
-        }
-
         heroStateText.text =
             when (s) {
                 HeroState.IDLE ->
@@ -1474,7 +1363,8 @@ class MainActivity : AppCompatActivity() {
                         .text(R.string.screen_046)
             }
         heroProgress.visibility = if (s == HeroState.CONNECTING) View.VISIBLE else View.GONE
-        heroStats.visibility = if (s == HeroState.CONNECTED) View.VISIBLE else View.GONE
+        val connected = s == HeroState.CONNECTED
+        heroSubline.visibility = if (connected) View.GONE else View.VISIBLE
 
         when (s) {
             HeroState.IDLE -> {
@@ -1508,17 +1398,15 @@ class MainActivity : AppCompatActivity() {
             }
             HeroState.CONNECTED -> {
                 styleCta(
-                    R.drawable.bg_cta_outline_err,
-                    R.color.m3_error,
+                    R.drawable.bg_cta_danger,
+                    R.color.m3_surface,
                     R.drawable.ic_power,
                     UiStrings
                         .text(R.string.screen_047),
                 )
-                audioTag.visibility = View.VISIBLE
+                audioTag.visibility = View.GONE
             }
         }
-
-        ctaIcon.rotation = 0f
     }
 
     /** Uniform style of the hero card primary-action button (the three states differ only in style/icon/text). */
@@ -1528,14 +1416,14 @@ class MainActivity : AppCompatActivity() {
         iconRes: Int,
         label: String,
     ) {
-        ctaButton.setBackgroundResource(bgRes)
-        ctaLabel.setTextColor(getColor(colorRes))
-        ctaIcon.imageTintList =
-            android.content.res.ColorStateList
-                .valueOf(getColor(colorRes))
-        ctaIcon.setImageResource(iconRes)
-        ctaLabel.text = label
-        ctaButton.isEnabled = true
+        ui.ctaKind =
+            when (iconRes) {
+                R.drawable.ic_close -> io.github.ezn24.droidcar.phone.CtaKind.CANCEL
+                R.drawable.ic_power -> io.github.ezn24.droidcar.phone.CtaKind.DISCONNECT
+                else -> io.github.ezn24.droidcar.phone.CtaKind.START
+            }
+        ui.ctaLabel = label
+        ui.ctaEnabled = true
     }
 
     private var iccoaPinDialog: androidx.appcompat.app.AlertDialog? = null
@@ -1609,6 +1497,17 @@ class MainActivity : AppCompatActivity() {
                 mm,
                 ss,
             )
+        // Redesigned hero: the car is the title, the chip names the protocol, the time sits in the details block
+        heroStateText.text = ssid
+        val protocol =
+            when {
+                onCarPlay -> "CarPlay"
+                io.github.ezn24.droidcar.carlife.CarLifeController.streaming -> "CarLife"
+                io.github.ezn24.droidcar.iccoa.IccoaController.streaming -> "CarLink"
+                else -> "Android Auto"
+            }
+        ui.heroChip = "$protocol · ${getString(R.string.hero_connected_chip)}"
+        ui.detailTime = String.format(Locale.US, "%02d:%02d", mm, ss)
     }
 
     private fun updateAudioTag() {
@@ -1616,13 +1515,7 @@ class MainActivity : AppCompatActivity() {
         val on =
             SessionController.audioEnabledForSession &&
                 SessionController.audioSender?.isRunning == true
-        val icon =
-            ContextCompat.getDrawable(
-                this,
-                if (on) R.drawable.ic_music_small else R.drawable.ic_volume_off_small,
-            )!!
-        DrawableCompat.setTint(icon.mutate(), getColor(if (on) R.color.m3_ok else R.color.m3_outline))
-        audioTag.setCompoundDrawablesWithIntrinsicBounds(icon, null, null, null)
+        ui.audioOn = on
         audioTag.text =
             if (on) {
                 UiStrings.text(
@@ -1632,6 +1525,7 @@ class MainActivity : AppCompatActivity() {
                 UiStrings
                     .text(R.string.screen_049)
             }
+        ui.detailAudio = audioTag.text.toString()
     }
 
     /**
@@ -1672,7 +1566,6 @@ class MainActivity : AppCompatActivity() {
         if (bondedCount >= 0) {
             val target = TargetDevicePrefs.get(this)
             if (bondedCount > 0) {
-                btBadge.background.mutate().setTint(getColor(R.color.m3_ok_dot))
                 btBadge.text =
                     UiStrings
                         .text(R.string.ui_014)
@@ -1685,7 +1578,6 @@ class MainActivity : AppCompatActivity() {
                         UiStrings.format(R.string.paired_devices, bondedCount)
                     }
             } else {
-                btBadge.background.mutate().setTint(getColor(R.color.m3_amber))
                 btBadge.text =
                     UiStrings
                         .text(R.string.screen_050)
@@ -1705,7 +1597,6 @@ class MainActivity : AppCompatActivity() {
                         true
                     }
                 if (!stillBonded) {
-                    btBadge.background.mutate().setTint(getColor(R.color.m3_amber))
                     btBadge.text =
                         UiStrings
                             .text(R.string.screen_052)
@@ -1738,7 +1629,8 @@ class MainActivity : AppCompatActivity() {
                     .text(R.string.ui_025)
         }
         // Shizuku, Bluetooth pairing, head-unit hotspot (audio needs no grant of its own any more)
-        readyCount.text = "$ready/3"
+        readyCount.text = "$ready / 3"
+        ui.btReady = bondedCount > 0 && btBadge.text.toString() == UiStrings.text(R.string.ui_014)
     }
 
     /**
@@ -1747,10 +1639,7 @@ class MainActivity : AppCompatActivity() {
      */
     private fun updateShizukuRow(state: ShizukuGate.State) {
         val ready = state == ShizukuGate.State.READY
-        shizukuBadge.background.mutate().setTint(
-            getColor(if (ready) R.color.m3_ok_dot else R.color.m3_amber),
-        )
-        shizukuBadge.setTextColor(getColor(if (ready) R.color.m3_ok else R.color.m3_on_sec_container))
+        ui.shizukuReady = ready
         shizukuBadge.text =
             if (ready) {
                 UiStrings.text(
@@ -1809,7 +1698,7 @@ class MainActivity : AppCompatActivity() {
             log("BT-SCAN: BLUETOOTH_SCAN permission: $granted")
             if (granted && pendingTargetScan) {
                 pendingTargetScan = false
-                targetPicker?.let { startTargetScan(it) }
+                targetPicker?.let { startTargetScan() }
             } else if (!granted) {
                 pendingTargetScan = false
                 targetPicker?.let { _ ->
@@ -1851,148 +1740,68 @@ class MainActivity : AppCompatActivity() {
             )
             return
         }
-        val view = layoutInflater.inflate(R.layout.dialog_target_picker, null)
-        val dialog =
-            androidx.appcompat.app.AlertDialog
-                .Builder(this)
-                .setView(view)
-                .create()
-        targetPicker = dialog
         scannedTargets.clear()
         pendingBondAddress = null
-        view.findViewById<TextView>(R.id.btnCancelPicker).setOnClickListener { dialog.dismiss() }
-        view.findViewById<TextView>(R.id.btnRescan).setOnClickListener { startTargetScan(dialog) }
-        renderBondedGroup(view)
+        picker.scanned.clear()
+        picker.status = null
+        picker.warn = false
+        refreshPickerBonded()
+        val dialog =
+            io.github.ezn24.droidcar.ui.ComposeDialogs.show(this) { dismiss ->
+                io.github.ezn24.droidcar.phone.ui.PhoneTheme(pureBlack = ui.pureBlack) {
+                    io.github.ezn24.droidcar.phone.TargetPickerSheet(
+                        ui = picker,
+                        onAuto = {
+                            TargetDevicePrefs.set(this@MainActivity, null)
+                            log("TARGET: target pin cleared - outbound tries each paired device, inbound accepts any")
+                            // Close the dialog before the notice (the snackbar lives in the Activity window and would be covered by the dialog)
+                            dismiss()
+                            snack(UiStrings.text(R.string.screen_066))
+                        },
+                        onPick = { row -> (row.device as? BluetoothDevice)?.let { setTarget(it, row.name, closePicker = true) } },
+                        onPair = { row -> (row.device as? BluetoothDevice)?.let { beginBond(it) } },
+                        onRescan = { startTargetScan() },
+                        onCancel = dismiss,
+                    )
+                }
+            }
+        targetPicker = dialog
         dialog.setOnDismissListener {
             stopTargetScan()
             targetPicker = null
             pendingBondAddress = null
             updateReadyRow()
         }
-        // The panel has its own rounded corners: the window background must be transparent, otherwise square corners show through.
-        // Set before show(): doing it in the show listener drew one frame off-centre at the default width first
-        dialog.create()
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        val width = (resources.displayMetrics.widthPixels * PanelWindow.WIDTH_FRACTION).toInt()
-        dialog.window?.setLayout(width, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
-        dialog.show()
-        startTargetScan(dialog)
+        startTargetScan()
     }
 
-    /** Render the "Paired" group: the auto row + every paired device. */
-    private fun renderBondedGroup(view: View) {
-        val list = view.findViewById<LinearLayout>(R.id.bondedList)
-        val empty = view.findViewById<TextView>(R.id.bondedEmpty)
-        list.removeAllViews()
+    /** State of the open target picker (read by the Compose sheet). */
+    private val picker =
+        io.github.ezn24.droidcar.phone
+            .TargetPickerUi()
+
+    /** Fills the "Auto" row and the "Paired" group from the current target and the bonded devices. */
+    private fun refreshPickerBonded() {
         val current = TargetDevicePrefs.get(this)
-        // "Auto (unspecified)" is a mode, not a device: placed above both groups, not mixed into "Paired"
-        view.findViewById<LinearLayout>(R.id.autoRowContainer).apply {
-            removeAllViews()
-            addView(
-                inflateTargetRow(
-                    name =
-                        UiStrings
-                            .text(R.string.screen_063),
-                    address =
-                        UiStrings
-                            .text(R.string.screen_064),
-                    action =
-                        if (current ==
-                            null
-                        ) {
-                            UiStrings
-                                .text(R.string.screen_065)
-                        } else {
-                            UiStrings
-                                .text(R.string.ui_110)
-                        },
-                    highlighted = current == null,
-                    iconTint = R.color.m3_outline,
-                ) {
-                    TargetDevicePrefs.set(this@MainActivity, null)
-                    log("TARGET: target pin cleared - outbound tries each paired device, inbound accepts any")
-                    // Close the dialog before the notice (the snackbar lives in the Activity window and would be covered by the dialog)
-                    targetPicker?.dismiss()
-                    snack(
-                        UiStrings
-                            .text(R.string.screen_066),
-                    )
-                },
-            )
-        }
-        val bonded = bondedDevices()
-        empty.visibility = if (bonded.isEmpty()) View.VISIBLE else View.GONE
-        bonded.forEach { device ->
+        picker.autoCurrent = current == null
+        picker.bonded.clear()
+        bondedDevices().forEach { device ->
             val address = device.address
-            val name = deviceDisplayName(device)
-            val isCurrent = current != null && TargetDevicePrefs.matches(current, address)
-            list.addView(
-                inflateTargetRow(
-                    name = name,
-                    address = address,
-                    action =
-                        if (isCurrent) {
-                            UiStrings.text(
-                                R.string.screen_065,
-                            )
-                        } else {
-                            UiStrings
-                                .text(R.string.ui_110)
-                        },
-                    highlighted = isCurrent,
-                    iconTint = R.color.m3_primary,
-                ) {
-                    setTarget(device, name, closePicker = true)
-                },
-            )
+            picker.bonded +=
+                io.github.ezn24.droidcar.phone.TargetRow(
+                    name = deviceDisplayName(device),
+                    detail = address,
+                    current = current != null && TargetDevicePrefs.matches(current, address),
+                    device = device,
+                )
         }
-    }
-
-    /** A single device row (shared by both groups; the name uses the primary color when highlighted). */
-    private fun inflateTargetRow(
-        name: String,
-        address: String,
-        action: String,
-        highlighted: Boolean,
-        iconTint: Int,
-        onClick: () -> Unit,
-    ): View {
-        val row = layoutInflater.inflate(R.layout.item_target_device, null)
-        row.background =
-            ContextCompat.getDrawable(
-                this@MainActivity,
-                if (highlighted) R.drawable.bg_bt_device_row_current else R.drawable.bg_bt_device_row,
-            )
-        row.findViewById<TextView>(R.id.devName).apply {
-            text = name
-            setTextColor(getColor(if (highlighted) R.color.m3_primary else R.color.m3_on_surface))
-        }
-        row.findViewById<TextView>(R.id.devAddr).text = address
-        row.findViewById<TextView>(R.id.devAction).apply {
-            // "Current" = solid green pill + check mark + dark text; "Select/Pair" = outlined pill + cyan text.
-            // Hue alone is not enough (cyan #7EDCE6 vs green #7BD8A5 are hard to tell apart at small sizes), so shape differs too.
-            if (highlighted) {
-                text = "✓ $action"
-                setTextColor(getColor(R.color.m3_surface))
-                background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_pill_current)
-            } else {
-                text = action
-                setTextColor(getColor(R.color.m3_primary))
-                background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_tbtn)
-            }
-            // After switching solid/outlined, padding is decided by the drawable and needs no reset
-            setPadding(paddingLeft, paddingTop, paddingRight, paddingBottom)
-        }
-        row.findViewById<ImageView>(R.id.devIcon).setColorFilter(getColor(iconTint))
-        row.setOnClickListener { onClick() }
-        return row
     }
 
     /**
      * Start scanning nearby devices: register ACTION_FOUND / ACTION_BOND_STATE_CHANGED, then startDiscovery.
      * Results are deduplicated by address and exclude paired devices (they are in the group above); tapping "Pair" calls createBond().
      */
-    private fun startTargetScan(dialog: androidx.appcompat.app.AlertDialog) {
+    private fun startTargetScan() {
         val adapter =
             try {
                 (getSystemService(Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager)
@@ -2013,14 +1822,14 @@ class MainActivity : AppCompatActivity() {
             targetScanPermissionLauncher.launch(Manifest.permission.BLUETOOTH_SCAN)
             return
         }
-        val scannedList = dialog.findViewById<LinearLayout>(R.id.scannedList) ?: return
         // Set of paired addresses: drop them from scan results (so one device does not appear in two places)
         val bondedAddresses =
             bondedDevices()
                 .map { it.address }
                 .toSet()
         scannedTargets.clear()
-        scannedList.removeAllViews()
+        picker.scanned.clear()
+        picker.scanning = true
         updatePickerStatus(
             UiStrings
                 .text(R.string.ui_080),
@@ -2039,7 +1848,7 @@ class MainActivity : AppCompatActivity() {
                                 intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
                                     ?: return
                             val rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, 0).toInt()
-                            onTargetFound(dialog, device, rssi, bondedAddresses)
+                            onTargetFound(device, rssi, bondedAddresses)
                         }
 
                         BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
@@ -2047,7 +1856,7 @@ class MainActivity : AppCompatActivity() {
                                 intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
                                     ?: return
                             val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
-                            onBondStateChanged(dialog, device, state)
+                            targetPicker?.let { onBondStateChanged(it, device, state) }
                         }
                     }
                 }
@@ -2079,7 +1888,6 @@ class MainActivity : AppCompatActivity() {
 
     /** A device was scanned: paired -> ignore; new device -> add a row (tapping "Pair" starts system pairing). */
     private fun onTargetFound(
-        dialog: androidx.appcompat.app.AlertDialog,
         device: BluetoothDevice,
         rssi: Int,
         bondedAddresses: Set<String>,
@@ -2093,27 +1901,12 @@ class MainActivity : AppCompatActivity() {
         if (address in bondedAddresses || scannedTargets.containsKey(address)) return
         val name = deviceDisplayName(device)
         scannedTargets[address] = TargetPickerEntry(address, name, rssi, bonded = false)
-        val list = dialog.findViewById<LinearLayout>(R.id.scannedList) ?: return
-        // Scan still running: keep the status row with a count so the user knows they can keep waiting for other devices.
-        // Deliberately not via updatePickerStatus - it would scroll the list to the status row and steal the scroll position when a new device appears.
-        dialog.findViewById<TextView>(R.id.scanStatus)?.apply {
-            text = UiStrings.format(R.string.scanned_devices, scannedTargets.size)
-            setTextColor(getColor(R.color.m3_mono_dim))
-            visibility = View.VISIBLE
-        }
-        list.addView(
-            inflateTargetRow(
-                name = name,
-                address = "$address · ${rssi}dBm",
-                action =
-                    UiStrings
-                        .text(R.string.screen_069),
-                highlighted = false,
-                iconTint = R.color.m3_amber,
-            ) {
-                beginBond(device)
-            },
-        )
+        // Scan still running: keep the status row with a count so the user knows they can keep waiting for other devices
+        picker.status = UiStrings.format(R.string.scanned_devices, scannedTargets.size)
+        picker.warn = false
+        picker.scanned +=
+            io.github.ezn24.droidcar.phone
+                .TargetRow(name, "$address · ${rssi}dBm", current = false, device = device)
     }
 
     /** Tap on an unpaired device: stop the scan first (pairing during a scan tends to fail), then createBond(). */
@@ -2177,38 +1970,10 @@ class MainActivity : AppCompatActivity() {
         message: String,
         warn: Boolean = false,
     ) {
-        val dialog = targetPicker ?: return
-        val status = dialog.findViewById<TextView>(R.id.scanStatus) ?: return
-        status.text = message
-        status.setTextColor(getColor(if (warn) R.color.m3_amber else R.color.m3_mono_dim))
-        status.visibility = View.VISIBLE
-        // Scroll only when the status row is out of the viewport (a user browsing the paired list above must not lose their position).
-        status.post {
-            val scroll = dialog.findViewById<android.widget.ScrollView>(R.id.pickerScroll) ?: return@post
-            val content = scroll.getChildAt(0) ?: return@post
-            val top = offsetWithin(status, content)
-            val bottom = top + status.height
-            val visibleTop = scroll.scrollY
-            val visibleBottom = visibleTop + scroll.height
-            if (top < visibleTop || bottom > visibleBottom) {
-                val y = top - (12 * resources.displayMetrics.density).toInt()
-                scroll.smoothScrollTo(0, y.coerceAtLeast(0))
-            }
-        }
-    }
-
-    /** Content offset of view relative to ancestor (sum of top along the parent chain; ancestor must be an ancestor of view). */
-    private fun offsetWithin(
-        view: View,
-        ancestor: View,
-    ): Int {
-        var current: View? = view
-        var y = 0
-        while (current != null && current !== ancestor) {
-            y += current.top
-            current = current.parent as? View
-        }
-        return y
+        if (targetPicker == null) return
+        picker.status = message
+        picker.warn = warn
+        if (warn) picker.scanning = false
     }
 
     /** Pairing state change: on success set it as the target and close the dialog; on failure show a notice. */
@@ -2306,6 +2071,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Stop scanning and unregister the listener (called when the dialog closes / rescans). */
     private fun stopTargetScan() {
+        picker.scanning = false
         stopDiscoveryOnly()
         targetPickerReceiver?.let {
             runCatching { unregisterReceiver(it) }
@@ -2373,12 +2139,6 @@ class MainActivity : AppCompatActivity() {
                 UiStrings
                     .text(R.string.screen_075)
             }
-        shizukuChip.compoundDrawables.getOrNull(0)?.let {
-            DrawableCompat.setTint(
-                it.mutate(),
-                getColor(if (ready) R.color.m3_ok_dot else R.color.m3_amber),
-            )
-        }
         // Subtitle matches the prototype: device name · Shizuku state (dot color follows the state)
         deviceSubtitle.text =
             UiStrings.format(
@@ -2386,12 +2146,6 @@ class MainActivity : AppCompatActivity() {
                 deviceName(),
                 if (ready) UiStrings.text(R.string.shizuku_ready_label) else UiStrings.text(R.string.shizuku_unavailable_label),
             )
-        deviceSubtitle.compoundDrawables.getOrNull(0)?.let {
-            DrawableCompat.setTint(
-                it.mutate(),
-                getColor(if (ready) R.color.m3_ok_dot else R.color.m3_amber),
-            )
-        }
     }
 
     // ==================== Common UI helpers ====================
@@ -2611,33 +2365,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateLogBottomButton() {
-        findViewById<ImageView>(R.id.btnLogBottom)?.visibility =
-            if (consoleAtBottom()) View.INVISIBLE else View.VISIBLE
-    }
-
-    /** Maximum scroll offset of the log content. */
-    private fun consoleMaxScroll(): Int {
-        val layout = logText.layout ?: return 0
-        return (
-            layout.getLineBottom(layout.lineCount - 1) +
-                logText.paddingBottom - logText.height
-        ).coerceAtLeast(0)
-    }
-
-    /** Whether already at the bottom (40px tolerance: absorbs line-height rounding, which would otherwise leave it a few pixels short forever). */
-    private fun consoleAtBottom(): Boolean = consoleMaxScroll() - logText.scrollY <= 40
-
     private fun scrollConsoleToBottom() {
-        // +16px overshoot to cover rounding (dark console background, overshoot is invisible; View does not clamp it but it is visually harmless)
-        logText.scrollTo(0, consoleMaxScroll() + 16)
-        logText.post { updateLogBottomButton() }
+        ui.logScrollToEnd++
     }
 
     private fun renderConsole(text: String) {
-        // Whether it was at the bottom before the text change (or the user is scrolled up reading): decides whether this update auto-follows
-        val follow = consoleAtBottom()
-        logText.text =
+        ui.logText =
             if (SessionController.logEnabled) {
                 text
             } else {
@@ -2645,52 +2378,26 @@ class MainActivity : AppCompatActivity() {
                     R.string.screen_090,
                 )
             }
-        logText.post {
-            if (follow) scrollConsoleToBottom() else updateLogBottomButton()
-        }
     }
 
     /**
-     * Append one log line incrementally (SessionController pushes line by line; previously every line did a full toString + setText
-     * of the whole text, amplifying UI/GC cost under high-frequency logging). When over the limit, trim by reconciling once from the process buffer.
+     * Append one log line (SessionController pushes line by line). Past the limit the view is reconciled once from the
+     * process buffer instead of growing without end.
      */
     private fun appendConsole(line: String) {
-        val follow = consoleAtBottom()
-        if (logText.text.length > 44_000) {
+        if (ui.logText.length > 44_000) {
             renderConsole(SessionController.logText())
             return
         }
-        logText.append(line)
-        logText.post {
-            if (follow) scrollConsoleToBottom() else updateLogBottomButton()
-        }
+        ui.logText += line
     }
 
-    private var snackRunnable: Runnable? = null
-
-    /** Custom-drawn M3 Snackbar (inverse-color pill at the bottom, replaces Toast). */
+    /** Snackbar of the Compose screen (inverse pill over the navigation). */
     private fun snack(
         message: String,
         durationMs: Long = 2_400L,
     ) {
-        snackbar.text = message
-        snackbar.visibility = View.VISIBLE
-        snackbar.translationY = snackbar.height + 60f
-        snackbar
-            .animate()
-            .translationY(0f)
-            .setDuration(260L)
-            .start()
-        snackRunnable?.let { mainHandler.removeCallbacks(it) }
-        snackRunnable =
-            Runnable {
-                snackbar
-                    .animate()
-                    .translationY(snackbar.height + 60f)
-                    .setDuration(260L)
-                    .withEndAction { snackbar.visibility = View.GONE }
-                    .start()
-            }.also { mainHandler.postDelayed(it, durationMs) }
+        ui.snack(message, durationMs)
     }
 
     /**
@@ -2794,12 +2501,7 @@ class MainActivity : AppCompatActivity() {
                         if (heroState == HeroState.IDLE) applyHeroState(HeroState.IDLE)
                         promptResidualDisplays(residual)
                         // Auto-expand the log card: the two startup-cleanup records are directly visible (the card is collapsed by default)
-                        findViewById<View>(R.id.logBody).visibility = View.VISIBLE
-                        findViewById<ImageView>(R.id.logChevron)
-                            .animate()
-                            .rotation(180f)
-                            .setDuration(250L)
-                            .start()
+                        ui.logExpanded = true
                     } else if (heroState == HeroState.IDLE) {
                         // No residuals: restore the default "not connected" display
                         applyHeroState(HeroState.IDLE)
@@ -3028,9 +2730,7 @@ class MainActivity : AppCompatActivity() {
         mainHandler.removeCallbacks(heroTick)
         if (active) mainHandler.post(heroTick)
         // The wave animation runs only while the "Connect" page is visible (the hero card is GONE on other pages)
-        val heroVisible = active && currentTab == TAB_CONNECT
-        if (::signalWaves.isInitialized) signalWaves.paused = !heroVisible
-        hubBlink?.let { if (heroVisible) it.resume() else it.pause() }
+        ui.animationsActive = active
         applySystemBars(covered)
     }
 
@@ -3040,8 +2740,9 @@ class MainActivity : AppCompatActivity() {
      */
     private fun applySystemBars(covered: Boolean) {
         val black = android.graphics.Color.BLACK
-        window.statusBarColor = if (covered) black else getColor(R.color.m3_surface)
-        window.navigationBarColor = if (covered) black else getColor(R.color.m3_surface_low)
+        window.statusBarColor = if (covered) black else android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = if (covered) black else android.graphics.Color.TRANSPARENT
+        window.isNavigationBarContrastEnforced = false
         val lightBars = !covered && resources.getBoolean(R.bool.m3_light_bars)
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = lightBars
@@ -3049,154 +2750,74 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---- Bottom navigation (MD3 Navigation bar; in landscape it becomes a left Navigation rail, see applyContentLayout) ----
-    private var currentTab = TAB_CONNECT
-
-    private fun setUpTabs(initial: Int) {
-        findViewById<View>(R.id.navConnect).setOnClickListener { selectTab(TAB_CONNECT) }
-        findViewById<View>(R.id.navCar).setOnClickListener { selectTab(TAB_CAR) }
-        findViewById<View>(R.id.navDiag).setOnClickListener { selectTab(TAB_DIAG) }
-        selectTab(initial.coerceIn(TAB_CONNECT, TAB_DIAG))
-    }
-
-    private fun selectTab(tab: Int) {
-        currentTab = tab
-        val pages = intArrayOf(R.id.contentArea, R.id.tabCar, R.id.tabDiag)
-        pages.forEachIndexed { i, id ->
-            findViewById<View>(id).visibility = if (i == tab) View.VISIBLE else View.GONE
-        }
-        val items =
-            arrayOf(
-                Triple(R.id.navConnectPill, R.id.navConnectIcon, R.id.navConnectLabel),
-                Triple(R.id.navCarPill, R.id.navCarIcon, R.id.navCarLabel),
-                Triple(R.id.navDiagPill, R.id.navDiagIcon, R.id.navDiagLabel),
-            )
-        items.forEachIndexed { i, (pill, icon, label) ->
-            val on = i == tab
-            findViewById<View>(pill).background =
-                if (on) ContextCompat.getDrawable(this, R.drawable.bg_nav_pill) else null
-            findViewById<ImageView>(icon).imageTintList =
-                android.content.res.ColorStateList.valueOf(
-                    getColor(if (on) R.color.m3_on_sec_container else R.color.m3_on_var),
-                )
-            findViewById<TextView>(label).apply {
-                setTextColor(getColor(if (on) R.color.m3_on_surface else R.color.m3_on_var))
-                setTypeface(null, if (on) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-            }
-            findViewById<View>(
-                when (i) {
-                    TAB_CONNECT -> R.id.navConnect
-                    TAB_CAR -> R.id.navCar
-                    else -> R.id.navDiag
-                },
-            ).isSelected = on
-        }
-        syncPhoneUiActivity()
-    }
-
     // ---- Head-unit wallpaper: dark / light thumbnail rows (default, built-in patterns, my image, from gallery; light has an extra "same as dark") ----
 
     private fun buildWallpaperStrips() {
-        fillWallpaperStrip(findViewById(R.id.wallpaperDarkStrip), WallpaperStore.Slot.DARK)
-        fillWallpaperStrip(findViewById(R.id.wallpaperLightStrip), WallpaperStore.Slot.LIGHT)
+        fillWallpaperStrip(ui.wallpaperDark, WallpaperStore.Slot.DARK)
+        fillWallpaperStrip(ui.wallpaperLight, WallpaperStore.Slot.LIGHT)
+        ui.onWallpaper = { dark, key -> onWallpaperOption(if (dark) WallpaperStore.Slot.DARK else WallpaperStore.Slot.LIGHT, key) }
     }
 
     private fun fillWallpaperStrip(
-        strip: LinearLayout,
+        target: MutableList<io.github.ezn24.droidcar.phone.WallpaperOption>,
         slot: WallpaperStore.Slot,
     ) {
-        strip.removeAllViews()
         val current = WallpaperStore.source(this, slot)
-        val options = mutableListOf<Pair<String, String>>()
-        if (slot == WallpaperStore.Slot.LIGHT) options += WallpaperStore.SRC_SAME to getString(R.string.wp_same)
-        options += WallpaperStore.SRC_DEFAULT to getString(R.string.wp_default)
-        // Built-in patterns sorted by slot: those matching this slot's tone come first
-        val presets =
-            io.github.ezn24.droidcar.ui.WallpaperPresets.ALL
-                .sortedBy { it.light != (slot == WallpaperStore.Slot.LIGHT) }
-        presets.forEach { options += (WallpaperStore.SRC_PRESET_PREFIX + it.id) to getString(it.nameRes) }
-        if (WallpaperStore.hasUserImage(this, slot)) options += WallpaperStore.SRC_USER to getString(R.string.wp_custom)
-        options += PICK_KEY to getString(R.string.wp_pick)
-
-        val density = resources.displayMetrics.density
-        val thumbW = (96 * density).toInt()
-        val thumbH = (54 * density).toInt()
-        for ((key, label) in options) {
-            val selected = key == current
-            val item =
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = android.view.Gravity.CENTER_HORIZONTAL
-                    setPadding(0, 0, (10 * density).toInt(), 0)
-                }
-            val frame =
-                FrameLayout(this).apply {
-                    background =
-                        android.graphics.drawable.GradientDrawable().apply {
-                            cornerRadius = 12 * density
-                            setColor(getColor(R.color.m3_surface_high))
-                            if (selected) setStroke((3 * density).toInt(), getColor(R.color.m3_primary))
-                        }
-                    clipToOutline = true
-                    val pad = if (selected) (3 * density).toInt() else 0
-                    setPadding(pad, pad, pad, pad)
-                    contentDescription = label
-                    isClickable = true
-                    isFocusable = true
-                    foreground =
-                        ContextCompat.getDrawable(
-                            this@MainActivity,
-                            android.util
-                                .TypedValue()
-                                .also {
-                                    theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true)
-                                }.resourceId,
-                        )
-                    setOnClickListener { onWallpaperOption(slot, key) }
-                }
-            val image =
-                ImageView(this).apply {
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    clipToOutline = true
-                    background =
-                        android.graphics.drawable.GradientDrawable().apply {
-                            cornerRadius = 9 * density
-                            setColor(getColor(R.color.m3_surface_high))
-                        }
-                }
-            frame.addView(image, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            when (key) {
-                PICK_KEY, WallpaperStore.SRC_SAME -> {
-                    image.scaleType = ImageView.ScaleType.CENTER
-                    image.setImageResource(if (key == PICK_KEY) R.drawable.ic_wallpaper else R.drawable.ic_moon)
-                    image.imageTintList =
-                        android.content.res.ColorStateList
-                            .valueOf(getColor(R.color.m3_primary))
-                }
-                else ->
-                    Bg.run("wallpaper-thumb") {
-                        val thumb =
-                            runCatching {
-                                val bmp =
-                                    WallpaperStore.decodeSource(this, slot, key, maxOf(thumbW, thumbH) * 2)
-                                bmp?.let { android.media.ThumbnailUtils.extractThumbnail(it, thumbW, thumbH) }
-                            }.getOrNull()
-                        runOnUiThread { if (!isDestroyed && thumb != null) image.setImageBitmap(thumb) }
-                    }
-            }
-            item.addView(frame, LinearLayout.LayoutParams(thumbW, thumbH))
-            item.addView(
-                TextView(this).apply {
-                    text = label
-                    textSize = 11.5f
-                    setTextColor(getColor(if (selected) R.color.m3_primary else R.color.m3_on_var))
-                    if (selected) setTypeface(typeface, android.graphics.Typeface.BOLD)
-                    setPadding(0, (4 * density).toInt(), 0, 0)
-                },
+        val options = mutableListOf<io.github.ezn24.droidcar.phone.WallpaperOption>()
+        if (slot == WallpaperStore.Slot.LIGHT) {
+            options +=
+                io.github.ezn24.droidcar.phone.WallpaperOption(
+                    WallpaperStore.SRC_SAME,
+                    getString(R.string.wp_same),
+                    current == WallpaperStore.SRC_SAME,
+                    R.drawable.ic_moon,
+                )
+        }
+        options +=
+            io.github.ezn24.droidcar.phone.WallpaperOption(
+                WallpaperStore.SRC_DEFAULT,
+                getString(R.string.wp_default),
+                current == WallpaperStore.SRC_DEFAULT,
             )
-            strip.addView(item)
+        // Built-in patterns sorted by slot: those matching this slot's tone come first
+        io.github.ezn24.droidcar.ui.WallpaperPresets.ALL
+            .sortedBy { it.light != (slot == WallpaperStore.Slot.LIGHT) }
+            .forEach {
+                val key = WallpaperStore.SRC_PRESET_PREFIX + it.id
+                options +=
+                    io.github.ezn24.droidcar.phone
+                        .WallpaperOption(key, getString(it.nameRes), current == key)
+            }
+        if (WallpaperStore.hasUserImage(this, slot)) {
+            options +=
+                io.github.ezn24.droidcar.phone.WallpaperOption(
+                    WallpaperStore.SRC_USER,
+                    getString(R.string.wp_custom),
+                    current == WallpaperStore.SRC_USER,
+                )
+        }
+        options +=
+            io.github.ezn24.droidcar.phone
+                .WallpaperOption(PICK_KEY, getString(R.string.wp_pick), false, R.drawable.ic_wallpaper)
+        target.clear()
+        target.addAll(options)
+        val density = resources.displayMetrics.density
+        val thumbW = (104 * density).toInt()
+        val thumbH = (58 * density).toInt()
+        options.filter { it.icon == null }.forEach { option ->
+            Bg.run("wallpaper-thumb") {
+                val thumb =
+                    runCatching {
+                        WallpaperStore
+                            .decodeSource(this, slot, option.key, maxOf(thumbW, thumbH) * 2)
+                            ?.let { android.media.ThumbnailUtils.extractThumbnail(it, thumbW, thumbH) }
+                    }.getOrNull()
+                if (thumb != null) runOnUiThread { option.thumb = thumb.asImageBitmapCompat() }
+            }
         }
     }
+
+    private fun android.graphics.Bitmap.asImageBitmapCompat() = asImageBitmap()
 
     private fun onWallpaperOption(
         slot: WallpaperStore.Slot,
@@ -3218,39 +2839,32 @@ class MainActivity : AppCompatActivity() {
 
     /** The "Car" page settings menu: the same [SettingsMenus] as the head-unit two-pane layout, opening the shared content pages. */
     private fun buildCarMenu() {
-        val list = findViewById<LinearLayout>(R.id.carMenuList)
-        list.removeAllViews()
-        val ripple = android.util.TypedValue()
-        theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+        val entries = mutableListOf<io.github.ezn24.droidcar.phone.MenuEntry>()
         for (item in io.github.ezn24.droidcar.launcher.settings.SettingsMenus.ALL) {
-            val row = layoutInflater.inflate(R.layout.item_phone_settings_menu, list, false)
-            // Menu items used to be standalone cards; inside a group card they become list rows
-            row.setBackgroundResource(ripple.resourceId)
-            (row.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.topMargin = 0
-            row.findViewById<ImageView>(R.id.menuIcon).setImageResource(item.iconRes)
-            row.findViewById<TextView>(R.id.menuTitle).text = item.title
-            row.findViewById<TextView>(R.id.menuDesc).text = item.desc
-            row.setOnClickListener { SettingsContentActivity.start(this, item) }
-            list.addView(row)
+            entries +=
+                io.github.ezn24.droidcar.phone
+                    .MenuEntry(item.iconRes, item.title, item.desc) { ui.route = item.id }
         }
         // Setup guide: run the first-time flow again
-        val guide = layoutInflater.inflate(R.layout.item_phone_settings_menu, list, false)
-        guide.setBackgroundResource(ripple.resourceId)
-        (guide.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.topMargin = 0
-        guide.findViewById<ImageView>(R.id.menuIcon).setImageResource(R.drawable.ic_info_circle)
-        guide.findViewById<TextView>(R.id.menuTitle).text = getString(R.string.setup_menu_title)
-        guide.findViewById<TextView>(R.id.menuDesc).text = getString(R.string.setup_menu_desc)
-        guide.setOnClickListener { startActivity(Intent(this, io.github.ezn24.droidcar.setup.SetupActivity::class.java)) }
-        list.addView(guide)
+        entries +=
+            io.github.ezn24.droidcar.phone.MenuEntry(
+                R.drawable.ic_info_circle,
+                getString(R.string.setup_menu_title),
+                getString(R.string.setup_menu_desc),
+            ) {
+                startActivity(Intent(this, io.github.ezn24.droidcar.setup.SetupActivity::class.java))
+            }
         // Android Auto: certificates for head units that only accept Google's
-        val aaCert = layoutInflater.inflate(R.layout.item_phone_settings_menu, list, false)
-        aaCert.setBackgroundResource(ripple.resourceId)
-        (aaCert.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.topMargin = 0
-        aaCert.findViewById<ImageView>(R.id.menuIcon).setImageResource(R.drawable.ic_car)
-        aaCert.findViewById<TextView>(R.id.menuTitle).text = getString(R.string.aa_cert_title)
-        aaCert.findViewById<TextView>(R.id.menuDesc).text = getString(R.string.aa_cert_desc)
-        aaCert.setOnClickListener { showAaCertificates() }
-        list.addView(aaCert)
+        entries +=
+            io.github.ezn24.droidcar.phone.MenuEntry(
+                R.drawable.ic_car,
+                getString(R.string.aa_cert_title),
+                getString(R.string.aa_cert_desc),
+            ) {
+                showAaCertificates()
+            }
+        ui.carMenu.clear()
+        ui.carMenu.addAll(entries)
     }
 
     override fun onResume() {
@@ -3275,7 +2889,7 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putLong(KEY_DISCLAIMER_DEADLINE, disclaimerDeadlineAt)
-        outState.putInt(KEY_TAB, currentTab)
+        outState.putInt(KEY_TAB, ui.tab)
     }
 
     /**
@@ -3288,13 +2902,7 @@ class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         if (isFinishing || isDestroyed) return
-        applyContentLayout(landscape = newConfig.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
         PanelWindow.resizeShowing(this)
-        // The target head-unit dialog does not use DarkMessageDialog, so recompute it separately
-        targetPicker?.window?.let {
-            val width = (resources.displayMetrics.widthPixels * PanelWindow.WIDTH_FRACTION).toInt()
-            it.setLayout(width, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
     }
 
     /**
@@ -3308,139 +2916,6 @@ class MainActivity : AppCompatActivity() {
      * onCreate must call it once as well - rotation does not recreate, but starting in landscape does not trigger
      * onConfigurationChanged.
      */
-    private fun applyContentLayout(landscape: Boolean) {
-        val contentArea = findViewById<android.widget.FrameLayout>(R.id.contentArea)
-        val scroll = findViewById<android.widget.ScrollView>(R.id.mainScroll)
-        val row = findViewById<android.widget.LinearLayout>(R.id.contentRow)
-        val hero = findViewById<android.widget.LinearLayout>(R.id.heroCard)
-        val detail = findViewById<android.widget.LinearLayout>(R.id.detailColumn)
-        val density = resources.displayMetrics.density
-        val gap = (12 * density).toInt()
-        // Landscape is only ~300dp tall: wave area 176→70dp, padding 24/20→12dp,
-        // so that "status + subtitle + start connection" all stay on the first screen.
-        // Budget: top bar ~60 + wave 70 + status 40 + subtitle 20 + 18 spacing + button 52 + padding 24 ≈ 284dp
-        val waveHeight = ((if (landscape) 70 else 176) * density).toInt()
-        for (id in intArrayOf(R.id.heroWaveFrame, R.id.signalWaves)) {
-            findViewById<View>(id).layoutParams =
-                findViewById<View>(id).layoutParams.apply { height = waveHeight }
-        }
-        val padTop = ((if (landscape) 12 else 24) * density).toInt()
-        val padBottom = ((if (landscape) 12 else 20) * density).toInt()
-        hero.setPadding(hero.paddingStart, padTop, hero.paddingEnd, padBottom)
-        // The landscape wave box is only 70dp: the disc shrinks to 44dp too, leaving room for the outer track and arcs
-        // (a 74dp disc fills the wave box and squeezes the arcs out of the visible area, exposed by a device screenshot)
-        val plateSize = ((if (landscape) 44 else 74) * density).toInt()
-        val carSize = ((if (landscape) 24 else 38) * density).toInt()
-        findViewById<View>(R.id.hubPlate).layoutParams =
-            findViewById<View>(R.id.hubPlate).layoutParams.apply {
-                width = plateSize
-                height = plateSize
-            }
-        findViewById<View>(R.id.hubCar).layoutParams =
-            findViewById<View>(R.id.hubCar).layoutParams.apply {
-                width = carSize
-                height = carSize
-            }
-        // The landscape wave box is only 70dp: no room for the CARPLAY label, so the label yields
-        // (the disc is the visual focus, and the brand text is already in the top title)
-        findViewById<View>(R.id.hubCaption).visibility =
-            if (landscape) View.GONE else View.VISIBLE
-        val railWidth = applyNavPlacement(landscape, density)
-
-        row.orientation = android.widget.LinearLayout.VERTICAL
-        if (landscape) {
-            if (hero.parent === row) {
-                row.removeView(hero)
-                contentArea.addView(hero)
-            }
-            // Width is derived from the screen width minus page padding, not read from contentArea.width:
-            // at the moment of rotation the latter is still the old orientation's measurement (portrait 1168 → the hero card is only 537px,
-            // the subtitle gets squeezed to three lines, exposed by a device screenshot).
-            val pagePadding =
-                (16 * resources.displayMetrics.density * 2).toInt()
-            val available =
-                (resources.displayMetrics.widthPixels - pagePadding - railWidth).coerceAtLeast(1)
-            val heroWidth = (available * 0.46f).toInt().coerceAtLeast(1)
-            // Height must be WRAP_CONTENT: FrameLayout treats MATCH_PARENT/WRAP as fill,
-            // and fill pushes the button to the card's bottom edge and squeezes the subtitle to three lines (exposed by a device screenshot)
-            hero.layoutParams =
-                android.widget.FrameLayout
-                    .LayoutParams(
-                        heroWidth,
-                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ).apply { gravity = android.view.Gravity.START or android.view.Gravity.TOP }
-            // The right-hand content makes room for the hero card width (including spacing): the scrollbar stays at the right screen edge
-            scroll.setPadding(heroWidth + gap, scroll.paddingTop, scroll.paddingEnd, scroll.paddingBottom)
-            (detail.layoutParams as android.widget.LinearLayout.LayoutParams).apply {
-                width = android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                weight = 0f
-            }
-        } else {
-            if (hero.parent === contentArea) {
-                contentArea.removeView(hero)
-                row.addView(
-                    hero,
-                    0,
-                    android.widget.LinearLayout.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ),
-                )
-            }
-            (hero.layoutParams as android.widget.LinearLayout.LayoutParams).apply {
-                width = android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                weight = 0f
-                topMargin = gap
-                marginEnd = 0
-            }
-            scroll.setPadding(0, scroll.paddingTop, scroll.paddingEnd, scroll.paddingBottom)
-            (detail.layoutParams as android.widget.LinearLayout.LayoutParams).apply {
-                width = android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                weight = 0f
-            }
-        }
-    }
-
-    /**
-     * Navigation bar position: portrait bottom strip (80dp); in landscape the screen is only ~300dp tall and a bottom bar would push the hero card off the first screen,
-     * so it becomes a left vertical navigation bar (MD3 Navigation rail). Returns the width the navigation bar takes (0 in portrait).
-     */
-    private fun applyNavPlacement(
-        landscape: Boolean,
-        density: Float,
-    ): Int {
-        val root = findViewById<LinearLayout>(R.id.rootColumn)
-        val nav = findViewById<LinearLayout>(R.id.bottomNav)
-        val page = findViewById<LinearLayout>(R.id.pageColumn)
-        val match = android.view.ViewGroup.LayoutParams.MATCH_PARENT
-        val barSize = (80 * density).toInt()
-        root.removeView(nav)
-        if (landscape) {
-            root.orientation = LinearLayout.HORIZONTAL
-            root.addView(nav, 0, LinearLayout.LayoutParams(barSize, match))
-            page.layoutParams = LinearLayout.LayoutParams(0, match, 1f)
-            nav.orientation = LinearLayout.VERTICAL
-            nav.gravity = android.view.Gravity.CENTER
-            nav.setPadding(0, 0, 0, 0)
-        } else {
-            root.orientation = LinearLayout.VERTICAL
-            root.addView(nav, LinearLayout.LayoutParams(match, barSize))
-            page.layoutParams = LinearLayout.LayoutParams(match, 0, 1f)
-            nav.orientation = LinearLayout.HORIZONTAL
-            nav.gravity = android.view.Gravity.NO_GRAVITY
-            nav.setPadding(0, (12 * density).toInt(), 0, (16 * density).toInt())
-        }
-        for (id in intArrayOf(R.id.navConnect, R.id.navCar, R.id.navDiag)) {
-            findViewById<View>(id).layoutParams =
-                if (landscape) {
-                    LinearLayout.LayoutParams(match, (72 * density).toInt())
-                } else {
-                    LinearLayout.LayoutParams(0, match, 1f)
-                }
-        }
-        return if (landscape) barSize else 0
-    }
-
     override fun onPause() {
         super.onPause()
         uiResumed = false

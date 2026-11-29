@@ -9,7 +9,7 @@
         android:layout_width="match_parent"
         android:layout_height="44dp"
         android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_app_row"
+        android:background="@drawable/ios_search"
         android:drawableStart="@drawable/ic_search"
         android:drawablePadding="10dp"
         android:hint="@string/search_map_apps"
@@ -22,7 +22,7 @@
         android:singleLine="true"
         android:textColor="?attr/panelTextPrimary"
         android:textColorHint="?attr/panelTextSecondary"
-        android:textSize="13sp" />
+        android:textSize="15sp" />
     <TextView
         android:id="@+id/mapPickerEmpty"
         android:layout_width="match_parent"

@@ -2554,6 +2554,43 @@ object VirtualLauncher {
         return Regex("""\* Task\{[^\n]*visible=true""").containsMatchIn(rest.substring(0, end))
     }
 
+    /**
+     * Map apps drawn too large at the map display's density: Amap's car edition sizes its panels for a car screen
+     * (user report 2026-11-29; at 150 instead of 200 dpi its side panel went from ~465 to ~383 px wide on 1269x688).
+     */
+    private val SMALL_UI_MAPS = setOf("com.autonavi.amapauto")
+
+    /**
+     * Density override of the map display for [pkg], set before its launch: changing it under a running app
+     * restarts the app's activity (Amap dropped its route). The override is kept by the display's unique id across
+     * sessions, so every map launch sets or resets it explicitly. Background thread.
+     */
+    private fun applyMapDensity(
+        pkg: String,
+        display: Int,
+    ) {
+        val want = if (pkg in SMALL_UI_MAPS) MAP_DISPLAY_DPI * 3 / 4 else null
+
+        fun current() =
+            Regex("""Override density: (\d+)""")
+                .find(Shell.exec("wm density -d $display", timeoutMs = 3000).output)
+                ?.groupValues
+                ?.get(1)
+                ?.toIntOrNull()
+        if (current() == want) return
+        if (want ==
+            null
+        ) {
+            Shell.exec("wm density reset -d $display", timeoutMs = 3000)
+        } else {
+            Shell.exec("wm density $want -d $display", timeoutMs = 3000)
+        }
+        val after = current()
+        logSink?.invoke(
+            "MAP: map display density for $pkg -> ${after ?: "default $MAP_DISPLAY_DPI"}${if (after != want) " (not applied)" else ""}",
+        )
+    }
+
     private fun openMapTask(
         component: ComponentName,
         target: Int,
@@ -2574,6 +2611,7 @@ object VirtualLauncher {
         val context = appContextRef ?: return false
         if (target !in setOf(mapDisplayId, appDisplayId, appHiDisplayId)) return false
         val pkg = component.packageName
+        if (target == mapDisplayId) applyMapDensity(pkg, target)
         val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         val saved = prefs.getString(KEY_RETAINED_MAP, null)
         val snapshot = readTaskSnapshot() ?: return false

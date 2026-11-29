@@ -15,6 +15,7 @@ object SettingsMenus {
     const val DOCK = 3
     const val DEFAULT_MAP = 4
     const val DISPLAY = 5
+    const val WALLPAPER = 6
 
     data class Item(
         val id: Int,
@@ -58,6 +59,14 @@ object SettingsMenus {
                 R.drawable.ic_menu_dock,
             ),
             Item(
+                WALLPAPER,
+                UiStrings
+                    .text(R.string.wp_menu_title),
+                UiStrings
+                    .text(R.string.wp_menu_desc),
+                R.drawable.ic_wallpaper,
+            ),
+            Item(
                 DEFAULT_MAP,
                 UiStrings
                     .text(R.string.ui_070),
@@ -84,6 +93,7 @@ object SettingsMenus {
             ORIENTATION -> OrientationPanelFragment()
             DOCK -> DockPanelFragment()
             DISPLAY -> DisplayPanelFragment()
+            WALLPAPER -> WallpaperPanelFragment()
             else -> DefaultMapPanelFragment()
         }
 }

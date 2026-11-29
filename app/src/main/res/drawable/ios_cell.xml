@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS inset-grouped cell group (car settings): 10dp corners, no outline -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/ios_cell" />
+    <corners android:radius="10dp" />
+</shape>

@@ -88,6 +88,8 @@ class CarScreenshotReceiver : android.content.BroadcastReceiver() {
             }
             io.github.ezn24.droidcar.nav.MapsNotificationSource
                 .dumpToLog(log)
+            io.github.ezn24.droidcar.nav.AmapAutoSource
+                .dumpToLog(log)
             val running =
                 io.github.ezn24.droidcar.nav.NavAccessibilityService
                     .dump()

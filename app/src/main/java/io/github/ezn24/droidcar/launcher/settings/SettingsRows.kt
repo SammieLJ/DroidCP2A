@@ -57,12 +57,12 @@ object SettingsRows {
         val offDesktop = apps.filter { it.component.flattenToString() !in selected }
         val rows = ArrayList<SettingsRow>(apps.size * 2)
         if (onDesktop.isNotEmpty()) {
-            rows += SettingsRow.Header("在桌面的应用（${onDesktop.size}）", "on")
+            rows += SettingsRow.Header(context.getString(R.string.rows_on_desktop, onDesktop.size), "on")
             // Flat output (the list is already in pinyin order and stays ordered after filtering): no letter sections, not in the index bar
             rows += onDesktop.map { SettingsRow.App(it) }
         }
         if (offDesktop.isNotEmpty()) {
-            rows += SettingsRow.Header("不在桌面的应用（${offDesktop.size}）", "off")
+            rows += SettingsRow.Header(context.getString(R.string.rows_off_desktop, offDesktop.size), "off")
             rows += letterRows(offDesktop)
         }
         return rows

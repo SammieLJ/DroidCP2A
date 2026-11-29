@@ -3,10 +3,10 @@
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingLeft="4dp"
-    android:paddingTop="10dp"
+    android:paddingLeft="16dp"
+    android:paddingTop="18dp"
     android:paddingRight="4dp"
-    android:paddingBottom="8dp"
+    android:paddingBottom="6dp"
     android:textColor="?attr/panelHeader"
-    android:textSize="12sp"
-    android:textStyle="bold" />
+    android:textSize="13sp"
+    android:background="@color/ios_bg_grouped" />

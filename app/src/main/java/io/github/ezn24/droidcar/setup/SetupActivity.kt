@@ -1,3 +1,8 @@
+/*
+ * Setup guide in Compose. Page flow, motion and components follow Morphe Manager (GPL-3.0,
+ * https://github.com/MorpheApp/morphe-manager: onboarding pager, settings rows, dialogs); the steps and the
+ * permission logic are DroidCar's own.
+ */
 package io.github.ezn24.droidcar.setup
 
 import android.Manifest
@@ -5,32 +10,78 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
-import android.util.TypedValue
-import android.view.Gravity
-import android.view.View
-import android.widget.CheckBox
-import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.ScrollView
-import android.widget.TextView
-import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.SwitchCompat
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.github.ezn24.droidcar.R
-import io.github.ezn24.droidcar.SettingsContentActivity
 import io.github.ezn24.droidcar.bt.AutoConnectPrefs
 import io.github.ezn24.droidcar.bt.TargetDevicePrefs
 import io.github.ezn24.droidcar.launcher.AssistiveDot
@@ -41,6 +92,31 @@ import io.github.ezn24.droidcar.legal.DisclaimerDialog
 import io.github.ezn24.droidcar.legal.DisclaimerPrefs
 import io.github.ezn24.droidcar.media.NotificationAccess
 import io.github.ezn24.droidcar.nav.NavAccessibilityAccess
+import io.github.ezn24.droidcar.phone.PhoneUiModel
+import io.github.ezn24.droidcar.phone.SettingsSubpage
+import io.github.ezn24.droidcar.phone.SnackbarHost
+import io.github.ezn24.droidcar.phone.WallpaperOption
+import io.github.ezn24.droidcar.phone.WallpaperStrip
+import io.github.ezn24.droidcar.phone.ui.AppIcon
+import io.github.ezn24.droidcar.phone.ui.CheckMark
+import io.github.ezn24.droidcar.phone.ui.ConnectedShapes
+import io.github.ezn24.droidcar.phone.ui.Defaults
+import io.github.ezn24.droidcar.phone.ui.PhoneTheme
+import io.github.ezn24.droidcar.phone.ui.PillButton
+import io.github.ezn24.droidcar.phone.ui.PillTone
+import io.github.ezn24.droidcar.phone.ui.RadioMark
+import io.github.ezn24.droidcar.phone.ui.SectionTitle
+import io.github.ezn24.droidcar.phone.ui.SegmentGap
+import io.github.ezn24.droidcar.phone.ui.SettingsGroup
+import io.github.ezn24.droidcar.phone.ui.SettingsItem
+import io.github.ezn24.droidcar.phone.ui.SettingsSwitchItem
+import io.github.ezn24.droidcar.phone.ui.StateChip
+import io.github.ezn24.droidcar.phone.ui.StatusCircleIcon
+import io.github.ezn24.droidcar.phone.ui.SurfaceCard
+import io.github.ezn24.droidcar.phone.ui.pageTitle
+import io.github.ezn24.droidcar.phone.ui.pressClickable
+import io.github.ezn24.droidcar.phone.ui.sharedAxisZEnter
+import io.github.ezn24.droidcar.phone.ui.sharedAxisZExit
 import io.github.ezn24.droidcar.shizuku.ShizukuGate
 import io.github.ezn24.droidcar.ui.DarkMessageDialog
 import io.github.ezn24.droidcar.ui.WallpaperPresets
@@ -72,89 +148,69 @@ object SetupPrefs {
  * connection and lock mode, dashboard, wallpaper, car notifications, extras, done. Every page except the disclaimer can be
  * skipped; everything stays changeable in settings, and the guide can be run again from the Car tab.
  *
- * Views are built in code with the phone UI's m3 tokens so the guide follows dark/light mode and the system accent.
+ * Compose since 2026-11-29 (phone redesign after Morphe): pages slide in from the side they come from, the progress
+ * bar fills with a spring, and the settings links open the same phone subpages as the Car tab, inside the guide.
  */
 class SetupActivity : AppCompatActivity() {
     private enum class Page { WELCOME, DISCLAIMER, PERMISSIONS, CAR, CONNECTION, DASHBOARD, WALLPAPER, NOTIFICATIONS, EXTRAS, DONE }
 
     private val pages = Page.values()
-    private var index = 0
+    private var index by mutableIntStateOf(0)
 
-    private lateinit var host: FrameLayout
-    private lateinit var progress: LinearLayout
-    private lateinit var backButton: TextView
-    private lateinit var nextButton: TextView
+    /** Bumped after a permission result or a return from system settings, so the pages re-read what they show. */
+    private var tick by mutableIntStateOf(0)
 
-    /** Re-renders the current page after a permission result or a return from system settings. */
-    private var refreshPage: (() -> Unit)? = null
+    /** Settings subpage opened from the guide (SettingsMenus id), shown over it. */
+    private var route by mutableStateOf<Int?>(null)
+
+    private val model = PhoneUiModel()
 
     private val permissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshPage?.invoke() }
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
 
     private val shizukuListener =
-        rikka.shizuku.Shizuku.OnRequestPermissionResultListener { _, _ -> runOnUiThread { refreshPage?.invoke() } }
-
-    private val density get() = resources.displayMetrics.density
-
-    private fun dp(value: Float) = (value * density).toInt()
-
-    private fun color(id: Int) = getColor(id)
+        rikka.shizuku.Shizuku.OnRequestPermissionResultListener { _, _ -> runOnUiThread { tick++ } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         index = savedInstanceState?.getInt(KEY_PAGE, 0) ?: 0
         runCatching { rikka.shizuku.Shizuku.addRequestPermissionResultListener(shizukuListener) }
-
-        val root =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setBackgroundColor(color(R.color.m3_surface))
-                fitsSystemWindows = true
-            }
-        progress =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(dp(24f), dp(18f), dp(24f), dp(6f))
-            }
-        root.addView(progress, LinearLayout.LayoutParams(-1, -2))
-        host = FrameLayout(this)
-        root.addView(host, LinearLayout.LayoutParams(-1, 0, 1f))
-        val bar =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(16f), dp(10f), dp(20f), dp(18f))
-            }
-        backButton =
-            textButton(getString(R.string.setup_back)).apply {
-                setOnClickListener { go(index - 1) }
-            }
-        bar.addView(backButton, LinearLayout.LayoutParams(-2, -2))
-        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        nextButton = pillButton(getString(R.string.setup_next)).apply { setOnClickListener { onNext() } }
-        bar.addView(nextButton, LinearLayout.LayoutParams(-2, dp(48f)))
-        root.addView(bar, LinearLayout.LayoutParams(-1, -2))
-        setContentView(root)
-
-        onBackPressedDispatcher.addCallback(
-            this,
-            object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
+        enableEdgeToEdge()
+        setContent {
+            PhoneTheme(
+                pureBlack =
+                    io.github.ezn24.droidcar.ui.PhoneTheme
+                        .pureBlack(this),
+            ) {
+                BackHandler {
                     when {
+                        route != null -> route = null
                         index > 0 -> go(index - 1)
                         // Leaving before the disclaimer was accepted leaves the app, the same as declining it
                         !DisclaimerPrefs.hasAcceptedCurrent(this@SetupActivity) -> finishAffinity()
                         else -> finish()
                     }
                 }
-            },
-        )
-        show(animateFrom = 0)
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    AnimatedContent(
+                        targetState = route,
+                        transitionSpec = {
+                            val forward = targetState != null
+                            sharedAxisZEnter(forward) togetherWith sharedAxisZExit(forward)
+                        },
+                        label = "setup_route",
+                    ) { open ->
+                        if (open == null) Guide() else SettingsSubpage(model, open) { route = null }
+                    }
+                    SnackbarHost(model, bottom = 24.dp)
+                }
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        refreshPage?.invoke()
+        tick++
     }
 
     override fun onDestroy() {
@@ -165,6 +221,14 @@ class SetupActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_PAGE, index)
+    }
+
+    private var forward = true
+
+    private fun go(target: Int) {
+        if (target < 0 || target >= pages.size || target == index) return
+        forward = target > index
+        index = target
     }
 
     private fun onNext() {
@@ -196,248 +260,324 @@ class SetupActivity : AppCompatActivity() {
         go(index + 1)
     }
 
-    private fun go(target: Int) {
-        if (target < 0 || target >= pages.size || target == index) return
-        val from = index
-        index = target
-        show(animateFrom = if (target > from) 1 else -1)
-    }
+    // ---- Frame ----
 
-    /** Swaps in the current page, sliding it in from the side it comes from. */
-    private fun show(animateFrom: Int) {
-        val old = host.getChildAt(0)
-        val page = buildPage(pages[index])
-        host.addView(page, FrameLayout.LayoutParams(-1, -1))
-        val shift = 48 * density * animateFrom
-        if (old != null && animateFrom != 0) {
-            old
-                .animate()
-                .translationX(-shift)
-                .alpha(0f)
-                .setDuration(PAGE_MS)
-                .withEndAction { host.removeView(old) }
-                .start()
-            page.translationX = shift
-            page.alpha = 0f
-            page
-                .animate()
-                .translationX(0f)
-                .alpha(1f)
-                .setDuration(PAGE_MS)
-                .start()
-        } else if (old != null) {
-            host.removeView(old)
-        }
-        backButton.visibility = if (index == 0) View.INVISIBLE else View.VISIBLE
-        nextButton.text =
-            getString(
-                when (pages[index]) {
-                    Page.DONE -> R.string.setup_finish
-                    Page.DISCLAIMER -> if (DisclaimerPrefs.hasAcceptedCurrent(this)) R.string.setup_next else R.string.setup_disclaimer_read
-                    else -> R.string.setup_next
+    @Composable
+    private fun Guide() {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Progress()
+            AnimatedContent(
+                targetState = index,
+                modifier = Modifier.weight(1f),
+                transitionSpec = {
+                    val dir = if (forward) 1 else -1
+                    (slideInHorizontally { it / 5 * dir } + fadeIn()) togetherWith (slideOutHorizontally { -it / 5 * dir } + fadeOut())
                 },
-            )
-        renderProgress()
+                label = "setup_page",
+            ) { i -> PageBody(pages[i]) }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (index > 0) {
+                    PillButton(stringResource(R.string.setup_back), { go(index - 1) }, tone = PillTone.Outlined)
+                }
+                Spacer(Modifier.weight(1f))
+                val accepted = remember(tick, index) { DisclaimerPrefs.hasAcceptedCurrent(this@SetupActivity) }
+                PillButton(
+                    stringResource(
+                        when {
+                            pages[index] == Page.DONE -> R.string.setup_finish
+                            pages[index] == Page.DISCLAIMER && !accepted -> R.string.setup_disclaimer_read
+                            else -> R.string.setup_next
+                        },
+                    ),
+                    { onNext() },
+                    icon = if (pages[index] == Page.DONE) R.drawable.ic_check_solid else R.drawable.ic_chev_right,
+                )
+            }
+        }
     }
 
-    private fun renderProgress() {
-        progress.removeAllViews()
-        pages.indices.forEach { i ->
-            val segment =
-                View(this).apply {
-                    background =
-                        GradientDrawable().apply {
-                            cornerRadius = dp(2f).toFloat()
-                            setColor(color(if (i <= index) R.color.m3_primary else R.color.m3_outline_var))
-                        }
+    @Composable
+    private fun Progress() {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            pages.indices.forEach { i ->
+                val fill by animateFloatAsState(
+                    if (i <=
+                        index
+                    ) {
+                        1f
+                    } else {
+                        0f
+                    },
+                    io.github.ezn24.droidcar.phone.ui.Animations
+                        .listSpring(),
+                    label = "setup_progress",
+                )
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(fill).background(MaterialTheme.colorScheme.primary, CircleShape))
                 }
-            progress.addView(
-                segment,
-                LinearLayout.LayoutParams(0, dp(4f), 1f).apply { if (i > 0) leftMargin = dp(4f) },
-            )
+            }
+        }
+    }
+
+    @Composable
+    private fun PageBody(page: Page) {
+        val content: LazyListScope.() -> Unit =
+            when (page) {
+                Page.WELCOME -> welcome()
+                Page.DISCLAIMER -> disclaimer()
+                Page.PERMISSIONS -> permissions()
+                Page.CAR -> car()
+                Page.CONNECTION -> connection()
+                Page.DASHBOARD -> dashboard()
+                Page.WALLPAPER -> wallpaper()
+                Page.NOTIFICATIONS -> notifications()
+                Page.EXTRAS -> extras()
+                Page.DONE -> done()
+            }
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = Defaults.SpaceLarge, vertical = Defaults.SpaceSmall),
+            content = content,
+        )
+    }
+
+    private fun LazyListScope.header(
+        title: Int,
+        body: Int? = null,
+        centered: Boolean = false,
+    ) {
+        item {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 18.dp, bottom = 12.dp),
+                horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+            ) {
+                Text(
+                    stringResource(title),
+                    style = MaterialTheme.typography.pageTitle,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                )
+                if (body != null) {
+                    Text(
+                        stringResource(body),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
         }
     }
 
     // ---- Pages ----
 
-    private fun buildPage(page: Page): View {
-        val column =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(24f), dp(20f), dp(24f), dp(24f))
-            }
-        val scroll =
-            ScrollView(this).apply {
-                isFillViewport = true
-                addView(column)
-            }
-        refreshPage = null
-        when (page) {
-            Page.WELCOME -> {
-                column.gravity = Gravity.CENTER_HORIZONTAL
-                column.addView(
-                    ImageView(this).apply { setImageResource(R.mipmap.ic_launcher) },
-                    LinearLayout.LayoutParams(dp(96f), dp(96f)).apply { topMargin = dp(36f) },
-                )
-                column.addView(title(getString(R.string.setup_welcome_title)).apply { gravity = Gravity.CENTER })
-                column.addView(body(getString(R.string.setup_welcome_body)).apply { gravity = Gravity.CENTER })
-            }
-            Page.DISCLAIMER -> {
-                column.addView(title(getString(R.string.setup_disclaimer_title)))
-                column.addView(body(getString(R.string.setup_disclaimer_body)))
-                val card = card(column)
-                val status = actionRow(card, getString(R.string.setup_disclaimer_title), null, R.drawable.ic_doc)
-                refreshPage = {
-                    val accepted = DisclaimerPrefs.hasAcceptedCurrent(this)
-                    bindStatus(status, accepted, getString(R.string.setup_disclaimer_read)) { showDisclaimer() }
-                    nextButton.text = getString(if (accepted) R.string.setup_next else R.string.setup_disclaimer_read)
+    @Composable
+    private fun welcome(): LazyListScope.() -> Unit =
+        {
+            item {
+                Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(132.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(painterResource(R.drawable.ic_logo_mark), contentDescription = null, modifier = Modifier.size(84.dp))
+                    }
                 }
             }
-            Page.PERMISSIONS -> buildPermissions(column)
-            Page.CAR -> buildCar(column)
-            Page.CONNECTION -> buildConnection(column)
-            Page.DASHBOARD -> buildDashboard(column)
-            Page.WALLPAPER -> buildWallpaper(column)
-            Page.NOTIFICATIONS -> buildNotifications(column)
-            Page.EXTRAS -> {
-                column.addView(title(getString(R.string.setup_extras_title)))
-                val card = card(column)
-                switchRow(
-                    card,
-                    getString(R.string.ui_nav_cluster_title),
-                    getString(R.string.setup_extras_cluster_desc),
-                    NavAccessibilityAccess.enabledByUser(this),
+            header(R.string.setup_welcome_title, R.string.setup_welcome_body, centered = true)
+        }
+
+    @Composable
+    private fun disclaimer(): LazyListScope.() -> Unit {
+        val accepted = remember(tick) { DisclaimerPrefs.hasAcceptedCurrent(this) }
+        return {
+            header(R.string.setup_disclaimer_title, R.string.setup_disclaimer_body)
+            item {
+                StatusRow(
+                    stringResource(R.string.setup_disclaimer_title),
+                    null,
+                    R.drawable.ic_doc,
+                    accepted,
+                    stringResource(R.string.setup_disclaimer_read),
+                    RoundedCornerShape(Defaults.CornerLargeIncreased),
                 ) {
-                    setClusterNavigation(it)
+                    showDisclaimer()
                 }
-                divider(card)
-                switchRow(card, getString(R.string.assistive_dot), getString(R.string.setup_extras_dot_desc), AssistiveDot.enabled(this)) {
-                    AssistiveDot.setEnabled(this, it)
-                }
-                buildDotSize(column)
-            }
-            Page.DONE -> {
-                column.gravity = Gravity.CENTER_HORIZONTAL
-                column.addView(
-                    ImageView(this).apply {
-                        setImageResource(R.drawable.ic_check_circle)
-                        imageTintList = ColorStateList.valueOf(color(R.color.m3_primary))
-                    },
-                    LinearLayout.LayoutParams(dp(72f), dp(72f)).apply { topMargin = dp(48f) },
-                )
-                column.addView(title(getString(R.string.setup_done_title)).apply { gravity = Gravity.CENTER })
-                column.addView(body(getString(R.string.setup_done_body)).apply { gravity = Gravity.CENTER })
             }
         }
-        refreshPage?.invoke()
-        return scroll
     }
 
-    private fun buildPermissions(column: LinearLayout) {
-        column.addView(title(getString(R.string.setup_perm_title)))
-        column.addView(body(getString(R.string.setup_perm_body)))
-        val card = card(column)
-        val shizuku =
-            actionRow(
-                card,
-                getString(R.string.setup_perm_shizuku),
-                getString(R.string.setup_perm_shizuku_desc),
-                R.drawable.ic_shizuku_shield,
-            )
-        divider(card)
-        val bt = actionRow(card, getString(R.string.setup_perm_bt), getString(R.string.setup_perm_bt_desc), R.drawable.ic_bluetooth)
-        divider(card)
-        val wifi = actionRow(card, getString(R.string.setup_perm_wifi), getString(R.string.setup_perm_wifi_desc), R.drawable.ic_wifi)
-        val notify =
+    @Composable
+    private fun permissions(): LazyListScope.() -> Unit {
+        val t = tick
+        val state = remember(t) { ShizukuGate.state(this) }
+        val wifiPermissions =
             if (Build.VERSION.SDK_INT >= 33) {
-                divider(card)
-                actionRow(card, getString(R.string.setup_perm_notify), getString(R.string.setup_perm_notify_desc), R.drawable.ic_bell)
+                arrayOf("android.permission.NEARBY_WIFI_DEVICES")
             } else {
-                null
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
             }
-        divider(card)
-        val overlay =
-            actionRow(card, getString(R.string.setup_perm_overlay), getString(R.string.setup_perm_overlay_desc), R.drawable.ic_brightness)
-        divider(card)
-        val listener =
-            actionRow(card, getString(R.string.setup_perm_listener), getString(R.string.setup_perm_listener_desc), R.drawable.ic_music)
-        refreshPage = {
-            val state = ShizukuGate.state(this)
-            val label =
+        val grant = stringResource(R.string.setup_grant)
+        val rows = mutableListOf<@Composable (Shape) -> Unit>()
+        rows += { s ->
+            StatusRow(
+                stringResource(R.string.setup_perm_shizuku),
+                stringResource(R.string.setup_perm_shizuku_desc),
+                R.drawable.ic_shizuku_shield,
+                state == ShizukuGate.State.READY,
                 when (state) {
-                    ShizukuGate.State.NOT_INSTALLED -> getString(R.string.setup_perm_shizuku_install)
-                    ShizukuGate.State.NOT_RUNNING -> getString(R.string.setup_perm_shizuku_start)
-                    else -> getString(R.string.setup_grant)
-                }
-            bindStatus(shizuku, state == ShizukuGate.State.READY, label) {
+                    ShizukuGate.State.NOT_INSTALLED -> stringResource(R.string.setup_perm_shizuku_install)
+                    ShizukuGate.State.NOT_RUNNING -> stringResource(R.string.setup_perm_shizuku_start)
+                    else -> grant
+                },
+                s,
+            ) {
                 when (state) {
-                    ShizukuGate.State.NOT_INSTALLED ->
-                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SHIZUKU_URL))) }
+                    ShizukuGate.State.NOT_INSTALLED -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SHIZUKU_URL))) }
                     ShizukuGate.State.NOT_RUNNING ->
                         packageManager.getLaunchIntentForPackage(ShizukuGate.PACKAGE_NAME)?.let { runCatching { startActivity(it) } }
                     ShizukuGate.State.UNAUTHORIZED -> runCatching { ShizukuGate.requestPermission() }
                     ShizukuGate.State.READY -> Unit
                 }
             }
-            bindStatus(bt, granted(Manifest.permission.BLUETOOTH_CONNECT), getString(R.string.setup_grant)) {
+        }
+        rows += { s ->
+            StatusRow(
+                stringResource(R.string.setup_perm_bt),
+                stringResource(R.string.setup_perm_bt_desc),
+                R.drawable.ic_bluetooth,
+                granted(Manifest.permission.BLUETOOTH_CONNECT),
+                grant,
+                s,
+            ) {
                 permissionLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN))
             }
-            val wifiPermissions =
-                if (Build.VERSION.SDK_INT >= 33) {
-                    arrayOf("android.permission.NEARBY_WIFI_DEVICES")
-                } else {
-                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                }
-            bindStatus(wifi, granted(wifiPermissions[0]), getString(R.string.setup_grant)) { permissionLauncher.launch(wifiPermissions) }
-            notify?.let { row ->
-                bindStatus(row, granted("android.permission.POST_NOTIFICATIONS"), getString(R.string.setup_grant)) {
+        }
+        rows += { s ->
+            StatusRow(
+                stringResource(R.string.setup_perm_wifi),
+                stringResource(R.string.setup_perm_wifi_desc),
+                R.drawable.ic_wifi,
+                granted(wifiPermissions[0]),
+                grant,
+                s,
+            ) {
+                permissionLauncher.launch(wifiPermissions)
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            rows += { s ->
+                StatusRow(
+                    stringResource(R.string.setup_perm_notify),
+                    stringResource(R.string.setup_perm_notify_desc),
+                    R.drawable.ic_bell,
+                    granted("android.permission.POST_NOTIFICATIONS"),
+                    grant,
+                    s,
+                ) {
                     permissionLauncher.launch(arrayOf("android.permission.POST_NOTIFICATIONS"))
                 }
             }
-            bindStatus(overlay, Settings.canDrawOverlays(this), getString(R.string.setup_grant)) {
-                runCatching {
-                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-                }
+        }
+        rows += { s ->
+            StatusRow(
+                stringResource(R.string.setup_perm_overlay),
+                stringResource(R.string.setup_perm_overlay_desc),
+                R.drawable.ic_brightness,
+                Settings.canDrawOverlays(this),
+                grant,
+                s,
+            ) {
+                runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
             }
-            bindStatus(listener, listenerGranted(), getString(R.string.setup_grant)) { grantListener() }
+        }
+        rows += { s ->
+            StatusRow(
+                stringResource(R.string.setup_perm_listener),
+                stringResource(R.string.setup_perm_listener_desc),
+                R.drawable.ic_music,
+                listenerGranted(),
+                grant,
+                s,
+            ) {
+                grantListener()
+            }
+        }
+        return {
+            header(R.string.setup_perm_title, R.string.setup_perm_body)
+            item(key = "perm_$t") { SettingsGroup(rows) }
         }
     }
 
-    private fun buildCar(column: LinearLayout) {
-        column.addView(title(getString(R.string.setup_car_title)))
-        column.addView(body(getString(R.string.setup_car_body)))
-        val card = card(column)
-        refreshPage = {
-            card.removeAllViews()
-            if (!granted(Manifest.permission.BLUETOOTH_CONNECT)) {
-                val row = actionRow(card, getString(R.string.setup_car_need_bt), null, R.drawable.ic_bluetooth)
-                bindStatus(row, false, getString(R.string.setup_grant)) {
-                    permissionLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN))
+    @Composable
+    private fun car(): LazyListScope.() -> Unit {
+        val t = tick
+        val btOk = remember(t) { granted(Manifest.permission.BLUETOOTH_CONNECT) }
+        val bonded = remember(t) { if (btOk) bondedDevices() else emptyList() }
+        var current by remember(t) { mutableStateOf(TargetDevicePrefs.get(this)?.address) }
+        return {
+            header(R.string.setup_car_title, R.string.setup_car_body)
+            if (!btOk) {
+                item {
+                    StatusRow(
+                        stringResource(R.string.setup_car_need_bt),
+                        null,
+                        R.drawable.ic_bluetooth,
+                        false,
+                        stringResource(R.string.setup_grant),
+                        RoundedCornerShape(Defaults.CornerLargeIncreased),
+                    ) {
+                        permissionLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN))
+                    }
                 }
             } else {
-                val bonded = bondedDevices()
-                val current = TargetDevicePrefs.get(this)?.address
-                val radios = ArrayList<RadioButton>()
+                carChoices(bonded, current) { current = it }
+            }
+        }
+    }
 
-                fun pick(
-                    selected: RadioButton,
-                    target: TargetDevicePrefs.Target?,
-                ) {
-                    radios.forEach { it.isChecked = it === selected }
-                    TargetDevicePrefs.set(this, target)
+    private fun LazyListScope.carChoices(
+        bonded: List<Pair<String, String>>,
+        current: String?,
+        setCurrent: (String?) -> Unit,
+    ) {
+        run {
+            val count = bonded.size + 1 + if (bonded.isEmpty()) 1 else 0
+            item(key = "auto") {
+                RadioRow(stringResource(R.string.setup_car_auto), null, current == null, ConnectedShapes.Card.inColumn(0, count)) {
+                    setCurrent(null)
+                    TargetDevicePrefs.set(this@SetupActivity, null)
                 }
-                radios += radioRow(card, getString(R.string.setup_car_auto), null, current == null) { pick(it, null) }
-                bonded.forEach { (name, address) ->
-                    divider(card)
-                    radios +=
-                        radioRow(card, name, address, current.equals(address, ignoreCase = true)) {
-                            pick(it, TargetDevicePrefs.Target(address = address, name = name))
-                        }
+            }
+            itemsIndexed(bonded, key = { _, d -> d.second }) { i, (name, address) ->
+                RadioRow(name, address, current.equals(address, ignoreCase = true), ConnectedShapes.Card.inColumn(i + 1, count)) {
+                    setCurrent(address)
+                    TargetDevicePrefs.set(this@SetupActivity, TargetDevicePrefs.Target(address = address, name = name))
                 }
-                if (bonded.isEmpty()) {
-                    divider(card)
-                    val row = actionRow(card, getString(R.string.setup_car_none), null, R.drawable.ic_bluetooth)
-                    bindStatus(row, false, getString(R.string.setup_car_bt_settings)) {
+            }
+            if (bonded.isEmpty()) {
+                item(key = "none") {
+                    StatusRow(
+                        stringResource(R.string.setup_car_none),
+                        null,
+                        R.drawable.ic_bluetooth,
+                        false,
+                        stringResource(R.string.setup_car_bt_settings),
+                        ConnectedShapes.Card.inColumn(1, count),
+                    ) {
                         runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
                     }
                 }
@@ -445,347 +585,516 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
-    private fun buildConnection(column: LinearLayout) {
-        column.addView(title(getString(R.string.setup_conn_title)))
-        val card = card(column)
-        switchRow(
-            card,
-            getString(R.string.setup_auto_connect),
-            getString(R.string.setup_auto_connect_desc),
-            AutoConnectPrefs.enabled(this),
-        ) {
-            AutoConnectPrefs.setEnabled(this, it)
-        }
-        divider(card)
-        switchRow(card, getString(R.string.md_auto_play), getString(R.string.md_auto_play_desc), DisplayPrefs.autoPlayOnConnect(this)) {
-            DisplayPrefs.setAutoPlayOnConnect(this, it)
-        }
-        divider(card)
-        switchRow(
-            card,
-            getString(R.string.md_wait_reconnect),
-            getString(R.string.md_wait_reconnect_desc),
-            DisplayPrefs.waitForReconnect(this),
-        ) {
-            DisplayPrefs.setWaitForReconnect(this, it)
-        }
-        val lockCard = card(column)
+    @Composable
+    private fun connection(): LazyListScope.() -> Unit {
+        var auto by remember { mutableStateOf(AutoConnectPrefs.enabled(this)) }
+        var play by remember { mutableStateOf(DisplayPrefs.autoPlayOnConnect(this)) }
+        var wait by remember { mutableStateOf(DisplayPrefs.waitForReconnect(this)) }
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-        val fake = prefs.getBoolean("alwaysOn", true)
-        lateinit var fakeRadio: RadioButton
-        lateinit var realRadio: RadioButton
-        fakeRadio =
-            radioRow(lockCard, getString(R.string.setup_lock_fake), getString(R.string.setup_lock_fake_desc), fake) {
-                fakeRadio.isChecked = true
-                realRadio.isChecked = false
-                prefs.edit().putBoolean("alwaysOn", true).apply()
-                io.github.ezn24.droidcar.ui.ScreenDimmer.enabled = true
-            }
-        divider(lockCard)
-        realRadio =
-            radioRow(lockCard, getString(R.string.setup_lock_real), getString(R.string.setup_lock_real_desc), !fake) {
-                fakeRadio.isChecked = false
-                realRadio.isChecked = true
-                prefs.edit().putBoolean("alwaysOn", false).apply()
-                io.github.ezn24.droidcar.ui.ScreenDimmer.enabled = false
-            }
-    }
+        var fake by remember { mutableStateOf(prefs.getBoolean("alwaysOn", true)) }
 
-    private fun buildDashboard(column: LinearLayout) {
-        column.addView(title(getString(R.string.setup_dash_title)))
-        column.addView(body(getString(R.string.setup_dash_body)))
-        val card = card(column)
-        val swapped = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("dashboardPanesSwapped", false)
-        lateinit var left: RadioButton
-        lateinit var right: RadioButton
-        left =
-            radioRow(card, getString(R.string.setup_map_left), null, !swapped) {
-                left.isChecked = true
-                right.isChecked = false
-                VirtualLauncher.setDashboardPanesSwapped(this, false)
-            }
-        divider(card)
-        right =
-            radioRow(card, getString(R.string.setup_map_right), null, swapped) {
-                left.isChecked = false
-                right.isChecked = true
-                VirtualLauncher.setDashboardPanesSwapped(this, true)
-            }
-        val links = card(column)
-        val map =
-            actionRow(links, getString(R.string.setup_default_map), getString(R.string.setup_default_map_desc), R.drawable.ic_menu_map)
-        bindStatus(map, false, getString(R.string.setup_open)) { openMenu(SettingsMenus.DEFAULT_MAP) }
-        divider(links)
-        val desktop =
-            actionRow(
-                links,
-                getString(R.string.setup_desktop_apps),
-                getString(R.string.setup_desktop_apps_desc),
-                R.drawable.ic_menu_display,
-            )
-        bindStatus(desktop, false, getString(R.string.setup_open)) { openMenu(SettingsMenus.DESKTOP) }
-    }
-
-    private fun buildWallpaper(column: LinearLayout) {
-        column.addView(title(getString(R.string.setup_wallpaper_title)))
-        column.addView(body(getString(R.string.setup_wallpaper_body)))
-        for (slot in listOf(WallpaperStore.Slot.DARK, WallpaperStore.Slot.LIGHT)) {
-            column.addView(
-                caption(getString(if (slot == WallpaperStore.Slot.DARK) R.string.setup_wallpaper_dark else R.string.setup_wallpaper_light)),
-            )
-            val strip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            val scroller =
-                android.widget.HorizontalScrollView(this).apply {
-                    isHorizontalScrollBarEnabled = false
-                    addView(strip)
-                }
-            column.addView(scroller, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8f) })
-            fillWallpaperStrip(strip, slot)
+        fun setLock(value: Boolean) {
+            fake = value
+            prefs.edit().putBoolean("alwaysOn", value).apply()
+            io.github.ezn24.droidcar.ui.ScreenDimmer.enabled = value
         }
-    }
-
-    private fun fillWallpaperStrip(
-        strip: LinearLayout,
-        slot: WallpaperStore.Slot,
-    ) {
-        strip.removeAllViews()
-        val current = WallpaperStore.source(this, slot)
-        val options = ArrayList<Pair<String, String>>()
-        if (slot == WallpaperStore.Slot.LIGHT) options += WallpaperStore.SRC_SAME to getString(R.string.wp_same)
-        options += WallpaperStore.SRC_DEFAULT to getString(R.string.wp_default)
-        WallpaperPresets.ALL
-            .sortedBy { it.light != (slot == WallpaperStore.Slot.LIGHT) }
-            .forEach { options += (WallpaperStore.SRC_PRESET_PREFIX + it.id) to getString(it.nameRes) }
-        val thumbW = dp(112f)
-        val thumbH = dp(63f)
-        for ((key, label) in options) {
-            val selected = key == current
-            val item =
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    setPadding(0, 0, dp(10f), 0)
-                }
-            val image =
-                ImageView(this).apply {
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    clipToOutline = true
-                    background =
-                        GradientDrawable().apply {
-                            cornerRadius = dp(12f).toFloat()
-                            setColor(color(R.color.m3_surface_high))
-                            if (selected) setStroke(dp(3f), color(R.color.m3_primary))
-                        }
-                    val pad = if (selected) dp(3f) else 0
-                    setPadding(pad, pad, pad, pad)
-                    contentDescription = label
-                    setOnClickListener {
-                        WallpaperStore.setSource(this@SetupActivity, slot, key)
-                        fillWallpaperStrip(strip, slot)
-                    }
-                }
-            if (key == WallpaperStore.SRC_SAME) {
-                image.scaleType = ImageView.ScaleType.CENTER
-                image.setImageResource(R.drawable.ic_moon)
-                image.imageTintList = ColorStateList.valueOf(color(R.color.m3_primary))
-            } else {
-                Bg.run("setup-wallpaper-thumb") {
-                    val thumb =
-                        runCatching {
-                            WallpaperStore
-                                .decodeSource(this, slot, key, maxOf(thumbW, thumbH) * 2)
-                                ?.let { android.media.ThumbnailUtils.extractThumbnail(it, thumbW, thumbH) }
-                        }.getOrNull()
-                    runOnUiThread { if (!isDestroyed && thumb != null) image.setImageBitmap(thumb) }
-                }
-            }
-            item.addView(image, LinearLayout.LayoutParams(thumbW, thumbH))
-            item.addView(
-                TextView(this).apply {
-                    text = label
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                    setTextColor(color(if (selected) R.color.m3_primary else R.color.m3_on_var))
-                    if (selected) setTypeface(typeface, Typeface.BOLD)
-                    setPadding(0, dp(4f), 0, 0)
-                },
-            )
-            strip.addView(item)
-        }
-    }
-
-    private fun buildNotifications(column: LinearLayout) {
-        column.addView(title(getString(R.string.setup_notif_title)))
-        column.addView(body(getString(R.string.setup_notif_body)))
-        val card = card(column)
-        val appsCard = card(column)
-
-        fun showApps(show: Boolean) {
-            appsCard.visibility = if (show) View.VISIBLE else View.GONE
-        }
-        switchRow(card, getString(R.string.show_car_notifications), null, DisplayPrefs.showCarNotifications(this)) {
-            DisplayPrefs.setShowCarNotifications(this, it)
-            if (it && !listenerGranted()) grantListener()
-            showApps(it)
-        }
-        showApps(DisplayPrefs.showCarNotifications(this))
-        appsCard.addView(body(getString(R.string.setup_notif_apps_loading)).apply { setPadding(dp(16f), dp(14f), dp(16f), dp(14f)) })
-        val app = applicationContext
-        Bg.run("setup-notif-apps") {
-            val apps = runCatching { VirtualLauncher.cachedApps(app) }.getOrNull().orEmpty()
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                appsCard.removeAllViews()
-                val chosen = DisplayPrefs.notificationApps(this).toMutableSet()
-                val list = apps.sortedBy { if (it.component.packageName in chosen) 0 else 1 }
-                // Hundreds of apps: a recycling list of fixed height (building one row per app froze the page)
-                val recycler =
-                    androidx.recyclerview.widget.RecyclerView(this).apply {
-                        layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this@SetupActivity)
-                        isNestedScrollingEnabled = true
-                        adapter = AppAdapter(list, chosen)
-                    }
-                appsCard.addView(recycler, LinearLayout.LayoutParams(-1, dp(420f)))
-            }
-        }
-    }
-
-    /** Car notification app choice: icon, name and a check box per app; changes are saved at once. */
-    private inner class AppAdapter(
-        private val apps: List<VirtualLauncher.AppEntry>,
-        private val chosen: MutableSet<String>,
-    ) : androidx.recyclerview.widget.RecyclerView.Adapter<AppAdapter.Holder>() {
-        inner class Holder(
-            val row: LinearLayout,
-            val icon: ImageView,
-            val label: TextView,
-            val box: CheckBox,
-        ) : androidx.recyclerview.widget.RecyclerView.ViewHolder(row)
-
-        override fun getItemCount() = apps.size
-
-        override fun onCreateViewHolder(
-            parent: android.view.ViewGroup,
-            viewType: Int,
-        ): Holder {
-            val row =
-                LinearLayout(this@SetupActivity).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    minimumHeight = dp(52f)
-                    setPadding(dp(16f), dp(6f), dp(12f), dp(6f))
-                    background = ripple()
-                    layoutParams =
-                        androidx.recyclerview.widget.RecyclerView
-                            .LayoutParams(-1, -2)
-                }
-            val icon = ImageView(this@SetupActivity)
-            row.addView(icon, LinearLayout.LayoutParams(dp(32f), dp(32f)).apply { rightMargin = dp(14f) })
-            val label =
-                TextView(this@SetupActivity).apply {
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                    setTextColor(color(R.color.m3_on_surface))
-                }
-            row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
-            val box =
-                CheckBox(this@SetupActivity).apply {
-                    buttonTintList = ColorStateList.valueOf(color(R.color.m3_primary))
-                    isClickable = false
-                }
-            row.addView(box, LinearLayout.LayoutParams(-2, -2))
-            return Holder(row, icon, label, box)
-        }
-
-        override fun onBindViewHolder(
-            holder: Holder,
-            position: Int,
-        ) {
-            val entry = apps[position]
-            val pkg = entry.component.packageName
-            holder.icon.setImageDrawable(entry.icon)
-            holder.label.text = entry.label
-            holder.box.isChecked = pkg in chosen
-            holder.row.setOnClickListener {
-                if (pkg in chosen) chosen -= pkg else chosen += pkg
-                holder.box.isChecked = pkg in chosen
-                DisplayPrefs.setNotificationApps(this@SetupActivity, chosen.toSet())
-            }
-        }
-    }
-
-    /**
-     * Dot size slider with a preview: a car screen in miniature (8:3, the wallpaper this phone theme uses) with the dot drawn
-     * the same way and at the same proportion as on the car.
-     */
-    private fun buildDotSize(column: LinearLayout) {
-        column.addView(caption(getString(R.string.setup_dot_size)))
-        val card = card(column)
-        val night = WallpaperStore.isNight(this)
-        val previewH = dp(150f)
-        val preview =
-            FrameLayout(this).apply {
-                background =
-                    GradientDrawable().apply {
-                        cornerRadius = dp(14f).toFloat()
-                        setColor(color(R.color.m3_surface_high))
-                    }
-                clipToOutline = true
-            }
-        val wallpaper = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        preview.addView(wallpaper, FrameLayout.LayoutParams(-1, -1))
-        val dot = ImageView(this)
-        preview.addView(dot, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(12f) })
-        card.addView(preview, LinearLayout.LayoutParams(-1, previewH).apply { setMargins(dp(16f), dp(14f), dp(16f), dp(4f)) })
-        val slot = if (night) WallpaperStore.Slot.DARK else WallpaperStore.Slot.LIGHT
-        Bg.run("setup-dot-wallpaper") {
-            val bitmap = runCatching { WallpaperStore.decodeSource(this, slot, WallpaperStore.source(this, slot), dp(400f)) }.getOrNull()
-            runOnUiThread { if (!isDestroyed && bitmap != null) wallpaper.setImageBitmap(bitmap) }
-        }
-        val value =
-            TextView(this).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                setTextColor(color(R.color.m3_on_var))
-                minWidth = dp(48f)
-                gravity = Gravity.END
-            }
-
-        fun render(percent: Int) {
-            value.text = "$percent%"
-            dot.setImageBitmap(AssistiveDot.renderDot(night, (previewH * AssistiveDot.dotFractionOfHeight(percent)).toInt()))
-        }
-        val seek =
-            android.widget.SeekBar(this).apply {
-                max = AssistiveDot.SIZE_MAX - AssistiveDot.SIZE_MIN
-                progress = AssistiveDot.sizePercent(this@SetupActivity) - AssistiveDot.SIZE_MIN
-                progressTintList = ColorStateList.valueOf(color(R.color.m3_primary))
-                thumbTintList = ColorStateList.valueOf(color(R.color.m3_primary))
-                setOnSeekBarChangeListener(
-                    object : android.widget.SeekBar.OnSeekBarChangeListener {
-                        override fun onProgressChanged(
-                            bar: android.widget.SeekBar,
-                            progress: Int,
-                            fromUser: Boolean,
-                        ) {
-                            val percent = AssistiveDot.SIZE_MIN + progress
-                            render(percent)
-                            if (fromUser) AssistiveDot.setSizePercent(this@SetupActivity, percent)
-                        }
-
-                        override fun onStartTrackingTouch(bar: android.widget.SeekBar) = Unit
-
-                        override fun onStopTrackingTouch(bar: android.widget.SeekBar) = Unit
-                    },
+        return {
+            header(R.string.setup_conn_title)
+            item {
+                SettingsGroup(
+                    listOf(
+                        { s ->
+                            SettingsSwitchItem(stringResource(R.string.setup_auto_connect), auto, {
+                                auto = it
+                                AutoConnectPrefs.setEnabled(this@SetupActivity, it)
+                            }, shape = s, icon = R.drawable.ic_bluetooth, subtitle = stringResource(R.string.setup_auto_connect_desc))
+                        },
+                        { s ->
+                            SettingsSwitchItem(stringResource(R.string.md_auto_play), play, {
+                                play = it
+                                DisplayPrefs.setAutoPlayOnConnect(this@SetupActivity, it)
+                            }, shape = s, icon = R.drawable.ic_play, subtitle = stringResource(R.string.md_auto_play_desc))
+                        },
+                        { s ->
+                            SettingsSwitchItem(stringResource(R.string.md_wait_reconnect), wait, {
+                                wait = it
+                                DisplayPrefs.setWaitForReconnect(this@SetupActivity, it)
+                            }, shape = s, icon = R.drawable.ic_restart, subtitle = stringResource(R.string.md_wait_reconnect_desc))
+                        },
+                    ),
                 )
             }
-        val row =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8f), dp(4f), dp(16f), dp(12f))
+            item { SectionTitle(stringResource(R.string.ui_029)) }
+            item {
+                SettingsGroup(
+                    listOf(
+                        { s ->
+                            RadioRow(
+                                stringResource(R.string.setup_lock_fake),
+                                stringResource(R.string.setup_lock_fake_desc),
+                                fake,
+                                s,
+                            ) { setLock(true) }
+                        },
+                        { s ->
+                            RadioRow(
+                                stringResource(R.string.setup_lock_real),
+                                stringResource(R.string.setup_lock_real_desc),
+                                !fake,
+                                s,
+                            ) { setLock(false) }
+                        },
+                    ),
+                )
             }
-        row.addView(seek, LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(value, LinearLayout.LayoutParams(-2, -2))
-        card.addView(row, LinearLayout.LayoutParams(-1, -2))
-        render(AssistiveDot.sizePercent(this))
+        }
+    }
+
+    @Composable
+    private fun dashboard(): LazyListScope.() -> Unit {
+        var swapped by remember {
+            mutableStateOf(
+                getSharedPreferences("settings", MODE_PRIVATE).getBoolean("dashboardPanesSwapped", false),
+            )
+        }
+
+        fun setSwapped(value: Boolean) {
+            swapped = value
+            VirtualLauncher.setDashboardPanesSwapped(this, value)
+        }
+        return {
+            header(R.string.setup_dash_title, R.string.setup_dash_body)
+            item { DashboardPreview(swapped) }
+            item {
+                SettingsGroup(
+                    listOf(
+                        { s -> RadioRow(stringResource(R.string.setup_map_left), null, !swapped, s) { setSwapped(false) } },
+                        { s -> RadioRow(stringResource(R.string.setup_map_right), null, swapped, s) { setSwapped(true) } },
+                    ),
+                )
+            }
+            item { Spacer(Modifier.height(Defaults.SpaceMedium)) }
+            item {
+                SettingsGroup(
+                    listOf(
+                        { s ->
+                            SettingsItem(stringResource(R.string.setup_default_map), {
+                                route = SettingsMenus.DEFAULT_MAP
+                            }, shape = s, icon = R.drawable.ic_menu_map, subtitle = stringResource(R.string.setup_default_map_desc))
+                        },
+                        { s ->
+                            SettingsItem(stringResource(R.string.setup_desktop_apps), {
+                                route = SettingsMenus.DESKTOP
+                            }, shape = s, icon = R.drawable.ic_menu_grid, subtitle = stringResource(R.string.setup_desktop_apps_desc))
+                        },
+                    ),
+                )
+            }
+        }
+    }
+
+    /** A car screen in miniature: map and music card swap places with a spring as the choice changes. */
+    @Composable
+    private fun DashboardPreview(swapped: Boolean) {
+        val scheme = MaterialTheme.colorScheme
+        val shift by animateFloatAsState(
+            if (swapped) 1f else 0f,
+            io.github.ezn24.droidcar.phone.ui.Animations
+                .listSpring(0.7f),
+            label = "dash_swap",
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(bottom = Defaults.SpaceMedium)
+                .aspectRatio(8f / 3f)
+                .clip(RoundedCornerShape(Defaults.CornerLargeIncreased))
+                .background(scheme.surfaceContainerHighest)
+                .padding(10.dp),
+        ) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                val dock = maxWidth * 0.08f
+                val gap = 8.dp
+                val area = maxWidth - dock - gap
+                val mapW = area * 0.7f - gap / 2
+                val cardW = area * 0.3f - gap / 2
+                Box(
+                    Modifier
+                        .width(dock)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(scheme.surfaceContainerLow),
+                )
+                val mapX = dock + gap + (cardW + gap) * shift
+                val cardX = dock + gap + (mapW + gap) * (1f - shift)
+                Box(
+                    Modifier
+                        .padding(start = mapX)
+                        .width(mapW)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(scheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_menu_map),
+                        contentDescription = null,
+                        tint = scheme.onPrimaryContainer,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+                Box(
+                    Modifier
+                        .padding(start = cardX)
+                        .width(cardW)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(scheme.tertiaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_music),
+                        contentDescription = null,
+                        tint = scheme.onTertiaryContainer,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun wallpaper(): LazyListScope.() -> Unit {
+        var version by remember { mutableIntStateOf(0) }
+        val dark = remember(version) { wallpaperOptions(WallpaperStore.Slot.DARK) }
+        val light = remember(version) { wallpaperOptions(WallpaperStore.Slot.LIGHT) }
+        return {
+            header(R.string.setup_wallpaper_title, R.string.setup_wallpaper_body)
+            item {
+                SurfaceCard(shape = RoundedCornerShape(Defaults.CornerLargeIncreased)) {
+                    Column(Modifier.padding(bottom = Defaults.SpaceLarge)) {
+                        WallpaperStrip(stringResource(R.string.setup_wallpaper_dark), dark) {
+                            WallpaperStore.setSource(this@SetupActivity, WallpaperStore.Slot.DARK, it)
+                            version++
+                        }
+                        WallpaperStrip(stringResource(R.string.setup_wallpaper_light), light) {
+                            WallpaperStore.setSource(this@SetupActivity, WallpaperStore.Slot.LIGHT, it)
+                            version++
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** The choices of one wallpaper slot (no gallery pick here: that lives on the Car tab), thumbnails decoded in the background. */
+    private fun wallpaperOptions(slot: WallpaperStore.Slot): List<WallpaperOption> {
+        val current = WallpaperStore.source(this, slot)
+        val options = ArrayList<WallpaperOption>()
+        if (slot ==
+            WallpaperStore.Slot.LIGHT
+        ) {
+            options +=
+                WallpaperOption(
+                    WallpaperStore.SRC_SAME,
+                    getString(R.string.wp_same),
+                    current == WallpaperStore.SRC_SAME,
+                    R.drawable.ic_moon,
+                )
+        }
+        options += WallpaperOption(WallpaperStore.SRC_DEFAULT, getString(R.string.wp_default), current == WallpaperStore.SRC_DEFAULT)
+        WallpaperPresets.ALL
+            .sortedBy { it.light != (slot == WallpaperStore.Slot.LIGHT) }
+            .forEach {
+                val key = WallpaperStore.SRC_PRESET_PREFIX + it.id
+                options += WallpaperOption(key, getString(it.nameRes), current == key)
+            }
+        if (WallpaperStore.hasUserImage(this, slot)) {
+            options +=
+                WallpaperOption(WallpaperStore.SRC_USER, getString(R.string.wp_custom), current == WallpaperStore.SRC_USER)
+        }
+        val density = resources.displayMetrics.density
+        val w = (104 * density).toInt()
+        val h = (58 * density).toInt()
+        options.filter { it.icon == null }.forEach { option ->
+            Bg.run("setup-wallpaper-thumb") {
+                val thumb =
+                    runCatching {
+                        WallpaperStore
+                            .decodeSource(this, slot, option.key, maxOf(w, h) * 2)
+                            ?.let { android.media.ThumbnailUtils.extractThumbnail(it, w, h) }
+                    }.getOrNull()
+                runOnUiThread { if (thumb != null) option.thumb = thumb.asImageBitmap() }
+            }
+        }
+        return options
+    }
+
+    @Composable
+    private fun notifications(): LazyListScope.() -> Unit {
+        var on by remember { mutableStateOf(DisplayPrefs.showCarNotifications(this)) }
+        val chosen =
+            remember {
+                mutableStateMapOf<String, Boolean>().apply {
+                    DisplayPrefs
+                        .notificationApps(
+                            this@SetupActivity,
+                        ).forEach { put(it, true) }
+                }
+            }
+        var apps by remember { mutableStateOf<List<VirtualLauncher.AppEntry>?>(null) }
+        LaunchedEffect(Unit) {
+            val app = applicationContext
+            apps =
+                kotlinx.coroutines
+                    .withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { VirtualLauncher.cachedApps(app) }.getOrNull().orEmpty().distinctBy { it.component.packageName }
+                    }.let { list -> list.sortedBy { if (chosen[it.component.packageName] == true) 0 else 1 } }
+        }
+        return {
+            header(R.string.setup_notif_title, R.string.setup_notif_body)
+            item {
+                SettingsSwitchItem(stringResource(R.string.show_car_notifications), on, {
+                    on = it
+                    DisplayPrefs.setShowCarNotifications(this@SetupActivity, it)
+                    if (it && !listenerGranted()) grantListener()
+                }, shape = RoundedCornerShape(Defaults.CornerLargeIncreased), icon = R.drawable.ic_bell)
+            }
+            if (on) {
+                item { SectionTitle(stringResource(R.string.notif_apps)) }
+                val list = apps
+                if (list == null) {
+                    item {
+                        Text(
+                            stringResource(R.string.setup_notif_apps_loading),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                } else {
+                    itemsIndexed(list, key = { _, e -> e.component.flattenToString() }) { i, entry ->
+                        val pkg = entry.component.packageName
+                        val checked = chosen[pkg] == true
+                        Box(Modifier.padding(bottom = if (i < list.size - 1) SegmentGap else 0.dp)) {
+                            SurfaceCard(shape = ConnectedShapes.Card.inColumn(i, list.size), onClick = {
+                                chosen[pkg] = !checked
+                                DisplayPrefs.setNotificationApps(this@SetupActivity, chosen.filterValues { it }.keys.toSet())
+                            }) {
+                                Row(
+                                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    AppIcon(entry, 36.dp)
+                                    Spacer(Modifier.width(16.dp))
+                                    Text(
+                                        entry.label,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                    )
+                                    CheckMark(checked)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun extras(): LazyListScope.() -> Unit {
+        var cluster by remember { mutableStateOf(NavAccessibilityAccess.enabledByUser(this)) }
+        var dot by remember { mutableStateOf(AssistiveDot.enabled(this)) }
+        return {
+            header(R.string.setup_extras_title)
+            item {
+                SettingsGroup(
+                    listOf(
+                        { s ->
+                            SettingsSwitchItem(stringResource(R.string.ui_nav_cluster_title), cluster, {
+                                cluster = it
+                                setClusterNavigation(it)
+                            }, shape = s, icon = R.drawable.ic_menu_map, subtitle = stringResource(R.string.setup_extras_cluster_desc))
+                        },
+                        { s ->
+                            SettingsSwitchItem(stringResource(R.string.assistive_dot), dot, {
+                                dot = it
+                                AssistiveDot.setEnabled(this@SetupActivity, it)
+                            }, shape = s, icon = R.drawable.ic_dot, subtitle = stringResource(R.string.setup_extras_dot_desc))
+                        },
+                    ),
+                )
+            }
+            item { SectionTitle(stringResource(R.string.setup_dot_size)) }
+            item { DotSize() }
+        }
+    }
+
+    /** Dot size with a preview: the car screen in miniature (8:3, the wallpaper this phone theme uses) and the dot drawn as on the car. */
+    @Composable
+    private fun DotSize() {
+        val night = WallpaperStore.isNight(this)
+        var percent by remember { mutableFloatStateOf(AssistiveDot.sizePercent(this).toFloat()) }
+        var wallpaper by remember { mutableStateOf<ImageBitmap?>(null) }
+        val density = LocalDensity.current
+        LaunchedEffect(Unit) {
+            val slot = if (night) WallpaperStore.Slot.DARK else WallpaperStore.Slot.LIGHT
+            val ctx = this@SetupActivity
+            wallpaper =
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        WallpaperStore.decodeSource(
+                            ctx,
+                            slot,
+                            WallpaperStore.source(ctx, slot),
+                            with(density) {
+                                400.dp.roundToPx()
+                            },
+                        )
+                    }.getOrNull()?.asImageBitmap()
+                }
+        }
+        SurfaceCard(shape = RoundedCornerShape(Defaults.CornerLargeIncreased)) {
+            Column(Modifier.padding(16.dp)) {
+                androidx.compose.foundation.layout.BoxWithConstraints(
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(
+                            8f / 3f,
+                        ).clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                ) {
+                    wallpaper?.let {
+                        Image(
+                            it,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    val heightPx = with(density) { maxHeight.roundToPx() }
+                    val dotBitmap =
+                        remember(percent.toInt(), heightPx) {
+                            AssistiveDot
+                                .renderDot(
+                                    night,
+                                    (
+                                        heightPx *
+                                            AssistiveDot.dotFractionOfHeight(percent.toInt())
+                                    ).toInt(),
+                                ).asImageBitmap()
+                        }
+                    Image(dotBitmap, contentDescription = null, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Slider(
+                        value = percent,
+                        onValueChange = {
+                            percent = it
+                            AssistiveDot.setSizePercent(this@SetupActivity, it.toInt())
+                        },
+                        valueRange = AssistiveDot.SIZE_MIN.toFloat()..AssistiveDot.SIZE_MAX.toFloat(),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    StateChip(
+                        "${percent.toInt()}%",
+                        container = MaterialTheme.colorScheme.primaryContainer,
+                        content = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun done(): LazyListScope.() -> Unit =
+        {
+            item {
+                Box(Modifier.fillMaxWidth().padding(top = 56.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        remember {
+                            androidx.compose.animation.core
+                                .MutableTransitionState(false)
+                                .apply { targetState = true }
+                        },
+                        enter = io.github.ezn24.droidcar.phone.ui.Animations.popEnter,
+                    ) {
+                        StatusCircleIcon(
+                            R.drawable.ic_check_solid,
+                            container = MaterialTheme.colorScheme.primary,
+                            content = MaterialTheme.colorScheme.onPrimary,
+                            size = 96.dp,
+                        )
+                    }
+                }
+            }
+            header(R.string.setup_done_title, R.string.setup_done_body, centered = true)
+        }
+
+    // ---- Rows ----
+
+    /** A row with a "done" mark once granted, else a tonal action button. */
+    @Composable
+    private fun StatusRow(
+        title: String,
+        desc: String?,
+        icon: Int,
+        ok: Boolean,
+        actionLabel: String,
+        shape: Shape,
+        action: () -> Unit,
+    ) {
+        val scheme = MaterialTheme.colorScheme
+        SettingsItem(
+            title = title,
+            onClick = if (ok) null else action,
+            shape = shape,
+            icon = icon,
+            subtitle = desc,
+            status = {
+                androidx.compose.animation.Crossfade(ok, label = "setup_status") { granted ->
+                    if (granted) {
+                        StatusCircleIcon(R.drawable.ic_check_solid, container = scheme.primary, content = scheme.onPrimary)
+                    } else {
+                        Box(Modifier.pressClickable(CircleShape, onClick = action)) {
+                            StateChip(actionLabel, container = scheme.secondaryContainer, content = scheme.onSecondaryContainer)
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    @Composable
+    private fun RadioRow(
+        title: String,
+        desc: String?,
+        selected: Boolean,
+        shape: Shape,
+        onPick: () -> Unit,
+    ) {
+        val border by animateColorAsState(
+            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else Color.Transparent,
+            label = "radio_row_border",
+        )
+        SurfaceCard(shape = shape, onClick = onPick, modifier = Modifier.border(1.5.dp, border, shape)) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                RadioMark(selected)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    if (desc !=
+                        null
+                    ) {
+                        Text(desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
     }
 
     // ---- Actions ----
@@ -797,14 +1106,10 @@ class SetupActivity : AppCompatActivity() {
             deadlineAt = SystemClock.elapsedRealtime() + DisclaimerDialog.COUNTDOWN_MS,
             onDecline = { finishAffinity() },
             onDismiss = {
-                refreshPage?.invoke()
+                tick++
                 if (DisclaimerPrefs.hasAcceptedCurrent(this) && pages[index] == Page.DISCLAIMER) go(index + 1)
             },
         )
-    }
-
-    private fun openMenu(id: Int) {
-        SettingsMenus.ALL.firstOrNull { it.id == id }?.let { SettingsContentActivity.start(this, it) }
     }
 
     private fun setClusterNavigation(enabled: Boolean) {
@@ -828,7 +1133,7 @@ class SetupActivity : AppCompatActivity() {
                 val ok = runCatching { NotificationAccess.ensureGranted(app) {} }.getOrDefault(false)
                 runOnUiThread {
                     if (!ok) runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                    refreshPage?.invoke()
+                    tick++
                 }
             }
         } else {
@@ -849,239 +1154,8 @@ class SetupActivity : AppCompatActivity() {
                 .sortedBy { it.first.lowercase() }
         }.getOrDefault(emptyList())
 
-    // ---- View helpers (m3 tokens, follow dark / light mode) ----
-
-    private fun title(text: String) =
-        TextView(this).apply {
-            this.text = text
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(color(R.color.m3_on_surface))
-            setPadding(0, dp(18f), 0, dp(10f))
-        }
-
-    private fun body(text: String) =
-        TextView(this).apply {
-            this.text = text
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setLineSpacing(0f, 1.25f)
-            setTextColor(color(R.color.m3_on_var))
-            setPadding(0, 0, 0, dp(12f))
-        }
-
-    private fun caption(text: String) =
-        TextView(this).apply {
-            this.text = text
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(color(R.color.m3_primary))
-            setPadding(0, dp(12f), 0, dp(8f))
-        }
-
-    private fun card(parent: LinearLayout): LinearLayout {
-        val card =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                background =
-                    GradientDrawable().apply {
-                        cornerRadius = dp(20f).toFloat()
-                        setColor(color(R.color.m3_surface_low))
-                    }
-                clipToOutline = true
-            }
-        parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8f) })
-        return card
-    }
-
-    private fun divider(card: LinearLayout) {
-        card.addView(
-            View(this).apply { setBackgroundColor(color(R.color.m3_outline_var)) },
-            LinearLayout.LayoutParams(-1, dp(1f)).apply { leftMargin = dp(16f) },
-        )
-    }
-
-    private fun rowBase(
-        card: LinearLayout,
-        titleText: String,
-        desc: String?,
-        iconRes: Int?,
-    ): Pair<LinearLayout, LinearLayout> {
-        val row =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(64f)
-                setPadding(dp(16f), dp(10f), dp(12f), dp(10f))
-            }
-        if (iconRes != null) {
-            val tile =
-                FrameLayout(this).apply {
-                    background =
-                        GradientDrawable().apply {
-                            shape = GradientDrawable.OVAL
-                            setColor(color(R.color.m3_pri_container))
-                        }
-                }
-            tile.addView(
-                ImageView(this).apply {
-                    setImageResource(iconRes)
-                    imageTintList = ColorStateList.valueOf(color(R.color.m3_on_pri_container))
-                },
-                FrameLayout.LayoutParams(dp(20f), dp(20f), Gravity.CENTER),
-            )
-            row.addView(tile, LinearLayout.LayoutParams(dp(40f), dp(40f)).apply { rightMargin = dp(14f) })
-        }
-        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        texts.addView(
-            TextView(this).apply {
-                text = titleText
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                setTextColor(color(R.color.m3_on_surface))
-            },
-        )
-        if (desc != null) {
-            texts.addView(
-                TextView(this).apply {
-                    text = desc
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    setTextColor(color(R.color.m3_on_var))
-                    setPadding(0, dp(2f), 0, 0)
-                },
-            )
-        }
-        row.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
-        card.addView(row, LinearLayout.LayoutParams(-1, -2))
-        return row to texts
-    }
-
-    /** A row whose right side shows a "Done" badge or an action button (see [bindStatus]). */
-    private fun actionRow(
-        card: LinearLayout,
-        titleText: String,
-        desc: String?,
-        iconRes: Int?,
-    ): LinearLayout {
-        val (row, _) = rowBase(card, titleText, desc, iconRes)
-        val slot = FrameLayout(this)
-        row.addView(slot, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8f) })
-        return row
-    }
-
-    private fun bindStatus(
-        row: LinearLayout,
-        ok: Boolean,
-        actionLabel: String,
-        action: () -> Unit,
-    ) {
-        val slot = row.getChildAt(row.childCount - 1) as FrameLayout
-        slot.removeAllViews()
-        if (ok) {
-            slot.addView(
-                TextView(this).apply {
-                    text = getString(R.string.setup_done_badge)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(color(R.color.m3_ok))
-                    setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_check_circle_small, 0, 0, 0)
-                    compoundDrawableTintList = ColorStateList.valueOf(color(R.color.m3_ok))
-                    compoundDrawablePadding = dp(4f)
-                    gravity = Gravity.CENTER_VERTICAL
-                },
-            )
-        } else {
-            slot.addView(tonalButton(actionLabel).apply { setOnClickListener { action() } })
-        }
-    }
-
-    private fun switchRow(
-        card: LinearLayout,
-        titleText: String,
-        desc: String?,
-        checked: Boolean,
-        onChange: (Boolean) -> Unit,
-    ) {
-        val (row, _) = rowBase(card, titleText, desc, null)
-        val switch =
-            SwitchCompat(this).apply {
-                isChecked = checked
-                thumbDrawable = ContextCompat.getDrawable(this@SetupActivity, R.drawable.sw_thumb)
-                trackDrawable = ContextCompat.getDrawable(this@SetupActivity, R.drawable.sw_track)
-                setOnCheckedChangeListener { _, value -> onChange(value) }
-            }
-        row.addView(switch, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8f) })
-        row.setOnClickListener { switch.toggle() }
-    }
-
-    private fun radioRow(
-        card: LinearLayout,
-        titleText: String,
-        desc: String?,
-        checked: Boolean,
-        onPick: (RadioButton) -> Unit,
-    ): RadioButton {
-        val (row, _) = rowBase(card, titleText, desc, null)
-        val radio =
-            RadioButton(this).apply {
-                isChecked = checked
-                buttonTintList = ColorStateList.valueOf(color(R.color.m3_primary))
-                isClickable = false
-            }
-        row.addView(radio, 0, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8f) })
-        row.setOnClickListener { onPick(radio) }
-        return radio
-    }
-
-    private fun textButton(text: String) =
-        TextView(this).apply {
-            this.text = text
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(color(R.color.m3_primary))
-            setPadding(dp(16f), dp(12f), dp(16f), dp(12f))
-            background = ripple()
-        }
-
-    private fun pillButton(text: String) =
-        TextView(this).apply {
-            this.text = text
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(color(R.color.m3_on_primary))
-            gravity = Gravity.CENTER
-            setPadding(dp(28f), 0, dp(28f), 0)
-            background =
-                GradientDrawable().apply {
-                    cornerRadius = dp(24f).toFloat()
-                    setColor(color(R.color.m3_primary))
-                }
-            foreground = ripple()
-        }
-
-    private fun tonalButton(text: String) =
-        TextView(this).apply {
-            this.text = text
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(color(R.color.m3_on_pri_container))
-            gravity = Gravity.CENTER
-            setPadding(dp(16f), dp(8f), dp(16f), dp(8f))
-            background =
-                GradientDrawable().apply {
-                    cornerRadius = dp(18f).toFloat()
-                    setColor(color(R.color.m3_pri_container))
-                }
-            foreground = ripple()
-        }
-
-    private fun ripple() =
-        ContextCompat.getDrawable(
-            this,
-            TypedValue().also { theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }.resourceId,
-        )
-
     private companion object {
         const val KEY_PAGE = "setup_page"
-        const val PAGE_MS = 220L
         const val SHIZUKU_URL = "https://shizuku.rikka.app/"
     }
 }

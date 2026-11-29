@@ -2,6 +2,7 @@ package io.github.ezn24.droidcar.launcher.settings
 
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
@@ -53,6 +54,15 @@ abstract class SettingsPanelFragment : Fragment() {
     ) {
         val list = container.findViewById<RecyclerView>(listId)
         list.layoutManager = LinearLayoutManager(requireContext())
+        // iOS list on the car: one rounded card, hairlines between app rows inset to the label
+        list.setBackgroundResource(R.drawable.ios_cell)
+        list.clipToOutline = true
+        list.setPadding(0, 0, 0, 0)
+        (list.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
+            it.marginEnd = Ios.dp(requireContext(), 22f)
+            list.layoutParams = it
+        }
+        list.addItemDecoration(IosRowSeparators(requireContext()))
         list.adapter = adapter
         SettingsRows.setupIndexBar(this, container.findViewById<LinearLayout>(indexBarId), list) { adapter.rows }
         val loading = container.findViewById<TextView>(R.id.listLoading)
@@ -84,4 +94,27 @@ abstract class SettingsPanelFragment : Fragment() {
 
     /** Simplified onViewCreated (this page has no state-restore need). */
     protected abstract fun onViewCreated(view: View)
+}
+
+/** Hairlines between consecutive app rows (not around section headers), inset to the label as in iOS lists. */
+internal class IosRowSeparators(
+    context: android.content.Context,
+) : RecyclerView.ItemDecoration() {
+    private val paint = android.graphics.Paint().apply { color = context.getColor(R.color.ios_separator) }
+    private val inset = Ios.dp(context, 60f).toFloat()
+    private val height = maxOf(1, Ios.dp(context, 0.5f)).toFloat()
+
+    override fun onDrawOver(
+        canvas: android.graphics.Canvas,
+        parent: RecyclerView,
+        state: RecyclerView.State,
+    ) {
+        for (i in 0 until parent.childCount - 1) {
+            val a = parent.getChildAt(i)
+            val b = parent.getChildAt(i + 1)
+            if (a is TextView || b is TextView) continue
+            val y = a.bottom + a.translationY
+            canvas.drawRect(parent.paddingLeft + inset, y - height, parent.width.toFloat(), y, paint)
+        }
+    }
 }

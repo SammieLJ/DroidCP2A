@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 /**
@@ -18,7 +19,7 @@ plugins {
  * Local builds must pass the same value, so that the same commit gets the same version number on both sides
  * (for a **release-signed** package, see [buildNumber] below); no commit needs to be written to the repository.
  */
-val appVersionName = "1.43"
+val appVersionName = "1.44"
 
 /**
  * `major.minor` (from 1.43 on; shown as v1.43.<build>). 1.43 maps to the same 143 the old three-part 0.1.43 did, so
@@ -85,7 +86,8 @@ check(buildNumber == null || hasReleaseKeystore) {
 
 android {
     namespace = "io.github.ezn24.droidcar"
-    compileSdk = 34
+    // 35: activity-compose 1.10 / Compose 1.8 need it (targetSdk stays 34)
+    compileSdk = 35
 
     defaultConfig {
         // DroidCar's own package (hard fork, 2026-11-23): installs next to upstream CarDeck and the earlier CarDeck Neo builds
@@ -147,8 +149,16 @@ android {
         jvmTarget = "17"
     }
 
+    packaging {
+        resources {
+            // BouncyCastle and the Compose / coroutines jars both ship this multi-release manifest; the app needs neither copy
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        }
+    }
+
     buildFeatures {
         aidl = true
+        compose = true
         // The remote variant reports BuildConfig.VERSION_NAME to the server (disabled by default in AGP 8)
         buildConfig = true
     }
@@ -181,6 +191,17 @@ dependencies {
     // Invisible-display mode: shell permission (activated via wireless debugging, no root needed)
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // Phone UI in Jetpack Compose (redesign after Morphe, GPL-3.0, see NOTICE); the car side stays on Views
+    implementation(platform("androidx.compose:compose-bom:2025.04.01"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.animation:animation")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    // Glass blur behind the floating navigation pill (Apache-2.0), as Morphe does
+    implementation("dev.chrisbanes.haze:haze:1.6.0")
 
     testImplementation("junit:junit:4.13.2")
     // In local unit tests Android's org.json is a stub (every method throws "not mocked"):

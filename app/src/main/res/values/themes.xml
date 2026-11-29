@@ -8,6 +8,10 @@
     <!-- 2026-11-17 MD3 重构：深浅色跟随手机、主色跟随系统 Material You。系统栏与页面同色；
          暗幕盖住时由 MainActivity.applySystemBars 临时切回纯黑（见上条：遮罩盖不到系统栏）。 -->
     <style name="Theme.CarPlaySender" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="dcSurfaceL">6</item>
+        <item name="dcSurfaceLowL">11</item>
+        <item name="dcSurfaceHighL">17</item>
+        <item name="dcSurfaceHighestL">23</item>
         <item name="android:statusBarColor">@color/m3_surface</item>
         <item name="android:navigationBarColor">@color/m3_surface_low</item>
         <item name="android:windowLightStatusBar">@bool/m3_light_bars</item>
@@ -36,6 +40,10 @@
     <!-- 车机桌面（dock/网格/设置）：窗口透明——壁纸由 GL 合成器画在最底层，
          Activity 不垫底色（否则壁纸被盖住） -->
     <style name="Theme.CarPlaySender.Launcher" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="dcSurfaceL">6</item>
+        <item name="dcSurfaceLowL">11</item>
+        <item name="dcSurfaceHighL">17</item>
+        <item name="dcSurfaceHighestL">23</item>
         <item name="panelTextPrimary">#FFF5F5F7</item>
         <item name="panelTextSecondary">#FF8E8E93</item>
         <item name="panelTextHint">#FF7C8B8B</item>
@@ -62,25 +70,27 @@
     <!-- 车机设置：进入/退出用滑动转场（windowAnimationStyle 全版本可用，
          不依赖 API 34 已废弃的 overridePendingTransition） -->
     <!-- 车机设置：MD3 深色（SettingsActivity 固定夜间模式，m3 令牌解析为深色 + 系统主色） -->
+    <!-- Car settings, iOS-like (2026-11-29: the car keeps its own design, different from the phone's Material one).
+         Light / dark follows the phone; the ios_* colours are UIKit's dynamic system colours. -->
     <style name="Theme.CarPlaySender.Settings" parent="Theme.CarPlaySender.Launcher">
         <item name="android:windowAnimationStyle">@style/CarPlaySettingsAnimation</item>
-        <item name="colorPrimary">@color/m3_primary</item>
-        <item name="colorAccent">@color/m3_primary</item>
-        <item name="colorControlActivated">@color/m3_primary</item>
-        <item name="panelTextPrimary">@color/m3_on_surface</item>
-        <item name="panelTextSecondary">@color/m3_on_var</item>
-        <item name="panelTextHint">@color/m3_outline</item>
-        <item name="panelHeader">@color/m3_primary</item>
-        <item name="panelAccent">@color/m3_primary</item>
-        <item name="panelOnAccent">@color/m3_on_primary</item>
-        <item name="panelRowBg">@color/m3_surface_low</item>
-        <item name="panelRipple">@color/m3_ripple</item>
-        <item name="panelSegmentBg">@color/m3_surface_highest</item>
-        <item name="panelControlOff">@color/m3_outline</item>
-        <item name="panelWarn">@color/m3_amber</item>
-        <item name="panelWarnBg">@color/m3_warn_container</item>
-        <item name="panelDanger">@color/m3_error</item>
-        <item name="panelDangerBg">@color/m3_err_container</item>
+        <item name="colorPrimary">@color/ios_blue</item>
+        <item name="colorAccent">@color/ios_blue</item>
+        <item name="colorControlActivated">@color/ios_blue</item>
+        <item name="panelTextPrimary">@color/ios_label</item>
+        <item name="panelTextSecondary">@color/ios_label_secondary</item>
+        <item name="panelTextHint">@color/ios_label_tertiary</item>
+        <item name="panelHeader">@color/ios_label_secondary</item>
+        <item name="panelAccent">@color/ios_blue</item>
+        <item name="panelOnAccent">@android:color/white</item>
+        <item name="panelRowBg">@color/ios_cell</item>
+        <item name="panelRipple">@color/ios_pressed</item>
+        <item name="panelSegmentBg">@color/ios_fill</item>
+        <item name="panelControlOff">@color/ios_fill_strong</item>
+        <item name="panelWarn">@color/ios_orange</item>
+        <item name="panelWarnBg">@color/ios_fill</item>
+        <item name="panelDanger">@color/ios_red</item>
+        <item name="panelDangerBg">@color/ios_fill</item>
     </style>
 
     <style name="Theme.CarPlaySender.Grid" parent="Theme.CarPlaySender.Launcher">
@@ -115,7 +125,8 @@
         <item name="android:navigationBarColor">#000000</item>
     </style>
     <!-- 设置里的选择弹窗：MD3 令牌（深浅色跟随宿主 Activity，主色跟随系统） -->
-    <style name="DroidCarAppPicker" parent="ThemeOverlay.AppCompat.Dialog.Alert">
+    <!-- Phone-side pickers (automation page), Material colours -->
+    <style name="DroidCarPhonePicker" parent="ThemeOverlay.AppCompat.Dialog.Alert">
         <item name="android:windowBackground">@drawable/bg_picker_dialog</item>
         <item name="android:colorBackground">@color/m3_surface_high</item>
         <item name="android:textColorPrimary">@color/m3_on_surface</item>
@@ -125,4 +136,42 @@
         <item name="colorControlActivated">@color/m3_primary</item>
         <item name="colorControlNormal">@color/m3_on_var</item>
     </style>
+
+    <style name="DroidCarAppPicker" parent="ThemeOverlay.AppCompat.Dialog.Alert">
+        <!-- Car pickers (map, notification apps, language, layout): iOS sheet colours since 2026-11-29 -->
+        <item name="android:windowBackground">@drawable/ios_dialog</item>
+        <item name="android:colorBackground">@color/ios_cell</item>
+        <item name="android:textColorPrimary">@color/ios_label</item>
+        <item name="android:textColorSecondary">@color/ios_label_secondary</item>
+        <item name="android:textColorAlertDialogListItem">@color/ios_label</item>
+        <item name="colorAccent">@color/ios_blue</item>
+        <item name="colorControlActivated">@color/ios_blue</item>
+        <item name="colorControlNormal">@color/ios_label_tertiary</item>
+    </style>
+
+    <!-- Phone dark mode on pure black: page background L*0, cards just above it (ui/PhoneTheme) -->
+    <style name="ThemeOverlay.DroidCar.PureBlack" parent="">
+        <item name="dcSurfaceL">0</item>
+        <item name="dcSurfaceLowL">4</item>
+        <item name="dcSurfaceHighL">9</item>
+        <item name="dcSurfaceHighestL">14</item>
+    </style>
+
+    <!-- Dialog entrance / exit: a short scale + fade (PanelWindow.apply) -->
+    <style name="DroidCarDialogPop" parent="">
+        <item name="android:windowEnterAnimation">@anim/dialog_pop_in</item>
+        <item name="android:windowExitAnimation">@anim/dialog_pop_out</item>
+    </style>
+    <!-- iOS large title at the top of a car settings page -->
+    <style name="IosLargeTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:textColor">@color/ios_label</item>
+        <item name="android:textSize">28sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
 </resources>
