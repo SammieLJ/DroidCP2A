@@ -5,13 +5,13 @@
 <h1 align="center">DroidCar</h1>
 
 <p align="center">
-  讓 Android 手機以無線 CarPlay 連上車機，顯示地圖、音樂與 App 的車機桌面<br>
+  讓 Android 手機像 iPhone 一樣連上 CarPlay 車機，不需 root<br>
   <a href="README.md">English</a> · <b>繁體中文</b> · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 ---
 
-DroidCar 讓手機（不需 root）扮演 CarPlay 發送端，把自繪的車機桌面與手機上的 App 投到支援無線 CarPlay 的車機上，車機觸控再回傳到手機操作。百度 CarLife、ICCOA CarLink 與 Android Auto 車機也已有實驗性支援，共用同一套車機桌面。
+DroidCar 讓 Android 手機在無線 CarPlay 裡取代 iPhone 的角色。車機看到的是一支 CarPlay 手機，照平常的方式連線：不用轉接盒，也不用改車。車機螢幕上是 DroidCar 的車機桌面，有地圖、音樂和手機上的 App，直接用車機的觸控螢幕和旋鈕操作。不需 root，只需要 [Shizuku](https://shizuku.rikka.app/)。百度 CarLife、ICCOA CarLink 與 Android Auto 車機也有實驗性支援，共用同一套車機桌面。
 
 > **非官方專案**：與 Apple Inc. 及任何汽車製造商無關，未獲授權或認證，**不是 MFi 產品**。CarPlay / AirPlay 是 Apple Inc. 的商標，僅用於說明相容目標。
 >

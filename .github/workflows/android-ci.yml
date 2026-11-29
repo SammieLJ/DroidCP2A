@@ -2,7 +2,7 @@ name: Build Signed Neo APK
 
 on:
   push:
-    branches: [neo]
+    branches: [main]
     # Changes to files/design drafts only do not produce a build: skipped only when **all** files in the push match the rules below;
     # any code/resource change mixed in builds as usual. Can be run manually via workflow_dispatch when needed.
     paths-ignore:
@@ -23,7 +23,7 @@ concurrency:
 jobs:
   build:
     name: Build signed release APK
-    if: github.ref == 'refs/heads/neo'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs:

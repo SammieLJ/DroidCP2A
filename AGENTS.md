@@ -8,7 +8,7 @@ This file is the working memory of the project: build rules, architecture, proto
 - The phone draws its own head-unit launcher on virtual displays, encodes it (H.264, optionally HEVC) and streams it to the head unit; head-unit touch is injected back into the virtual displays through Shizuku (shell uid 2000).
 - Protocol chain: Bluetooth iAP2 (RFCOMM) -> head-unit Wi-Fi hotspot credentials -> Wi-Fi join -> mDNS (`_carplay-ctrl._tcp`, `_airplay._tcp`) -> AirPlay (pairing, encrypted RTSP control, event channel, stream setup) -> video + audio streams (+ optional microphone uplink).
 - Shizuku is mandatory. Without it there are no virtual displays, no touch injection and no window/display state.
-- Hard fork of upstream `shaonialife/cardeck` (MIT), renamed DroidCar on 2026-11-23 and relicensed GPL-3.0 (`LICENSE`); the upstream MIT notices must stay in `NOTICE`. Repo: `ezn24/cardeck-neo` (name kept), working branch `neo`. Wireless-adapter mode was ported from `zz85/cardeck` (MIT). Upstream fixes can still be cherry-picked (MIT into GPL is allowed); our changes cannot flow back under MIT.
+- Hard fork of upstream `shaonialife/cardeck` (MIT), renamed DroidCar on 2026-11-23 and relicensed GPL-3.0 (`LICENSE`); the upstream MIT notices must stay in `NOTICE`. Repo: `ezn24/DroidCar` (renamed from `ezn24/cardeck-neo`, which still redirects), working branch `main` (was `neo` until 2026-11-30). Wireless-adapter mode was ported from `zz85/cardeck` (MIT). Upstream fixes can still be cherry-picked (MIT into GPL is allowed); our changes cannot flow back under MIT.
 
 ### Package and identifiers
 

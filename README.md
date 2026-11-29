@@ -5,13 +5,13 @@
 <h1 align="center">DroidCar</h1>
 
 <p align="center">
-  Connect an Android phone to your car over wireless CarPlay and get a car launcher with maps, music and apps<br>
+  Connect an Android phone to a CarPlay head unit, just like an iPhone. No root needed.<br>
   <b>English</b> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 ---
 
-With DroidCar the phone (no root needed) acts as a CarPlay sender: it streams its own car launcher and the apps on your phone to a head unit that supports wireless CarPlay, and touches on the head unit are sent back to the phone. Baidu CarLife, ICCOA CarLink and Android Auto head units have experimental support too, with the same car launcher.
+DroidCar lets an Android phone take the iPhone's place in wireless CarPlay. The head unit sees a CarPlay phone and connects the way it always does: no dongle, no changes to the car. On its screen you get DroidCar's car launcher with maps, music and the apps on your phone, controlled with the head unit's touchscreen and knob. No root is needed, only [Shizuku](https://shizuku.rikka.app/). Baidu CarLife, ICCOA CarLink and Android Auto head units have experimental support with the same launcher.
 
 > **Unofficial project**: not affiliated with Apple Inc. or any car manufacturer, not authorized or certified, and **not an MFi product**. CarPlay and AirPlay are trademarks of Apple Inc., mentioned only to describe compatibility.
 >
