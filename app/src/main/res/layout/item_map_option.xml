@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 默认地图单选行：应用图标 + 名称 + 右侧单选标记（整行可点） -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/ios_cell_row"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingLeft="16dp"
+    android:paddingTop="11dp"
+    android:paddingRight="14dp"
+    android:paddingBottom="11dp">
+
+    <ImageView
+        android:id="@+id/mapOptionIcon"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/mapOptionName"
+        android:layout_marginStart="14dp"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textColor="?attr/panelTextPrimary"
+        android:textSize="15sp" />
+
+    <ImageView
+        android:id="@+id/mapOptionRadio"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:importantForAccessibility="no" />
+</LinearLayout>

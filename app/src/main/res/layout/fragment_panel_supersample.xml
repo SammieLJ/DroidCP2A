@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:background="@color/ios_bg_grouped"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingLeft="20dp"
+    android:paddingRight="13dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="10dp">
+    <TextView
+        style="@style/IosLargeTitle"
+        android:text="@string/ui_067" />
+
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="11dp"
+        android:text="@string/ui_105"
+        android:textColor="?attr/panelTextSecondary"
+        android:textSize="12sp" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <TextView
+            android:id="@+id/listLoading"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center"
+            android:text="@string/ui_082"
+            android:textColor="?attr/panelTextHint"
+            android:textSize="12.5sp" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/ssList"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingRight="26dp"
+            android:scrollbars="vertical" />
+
+        <LinearLayout
+            android:id="@+id/ssListIndex"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="right|center_vertical"
+            android:orientation="vertical"
+            android:paddingLeft="6dp" />
+    </FrameLayout>
+</LinearLayout>

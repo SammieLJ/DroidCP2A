@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Transition placeholder: stays put (the partner of a slide, e.g. the desktop behind Settings sliding in) -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="240"
+    android:fromAlpha="1.0"
+    android:toAlpha="1.0" />

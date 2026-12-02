@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:background="@color/ios_bg_grouped"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingLeft="20dp"
+    android:paddingRight="13dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="10dp">
+    <TextView
+        style="@style/IosLargeTitle"
+        android:text="@string/ui_066" />
+
+
+    <androidx.appcompat.widget.AppCompatEditText
+        android:id="@+id/desktopSearch"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/ios_search"
+        android:drawableStart="@drawable/ic_search"
+        android:drawablePadding="10dp"
+        android:hint="@string/search_desktop_apps"
+        android:imeOptions="actionDone"
+        android:inputType="text"
+        android:maxLines="1"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:selectAllOnFocus="false"
+        android:singleLine="true"
+        android:textColor="?attr/panelTextPrimary"
+        android:textColorHint="?attr/panelTextSecondary"
+        android:textSize="15sp" />
+
+    <TextView
+        android:id="@+id/settingsCount"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:textColor="?attr/panelTextSecondary"
+        android:textSize="12sp" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="8dp">
+
+        <TextView
+            android:id="@+id/listLoading"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center"
+            android:text="@string/ui_082"
+            android:textColor="?attr/panelTextHint"
+            android:textSize="12.5sp" />
+
+        <TextView
+            android:id="@+id/desktopSearchEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center"
+            android:text="@string/no_matching_apps"
+            android:textColor="?attr/panelTextSecondary"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/appList"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingRight="26dp"
+            android:scrollbars="vertical" />
+
+        <LinearLayout
+            android:id="@+id/appListIndex"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="right|center_vertical"
+            android:orientation="vertical"
+            android:paddingLeft="6dp" />
+    </FrameLayout>
+</LinearLayout>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS list row on the cell colour; greys while pressed -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android" android:exitFadeDuration="250">
+    <item android:state_pressed="true">
+        <layer-list>
+            <item><color android:color="@color/ios_cell" /></item>
+            <item><color android:color="@color/ios_pressed" /></item>
+        </layer-list>
+    </item>
+    <item><color android:color="@color/ios_cell" /></item>
+</selector>

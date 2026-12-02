@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Car pickers: iOS sheet, 14dp corners on the cell colour -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="16dp">
+    <shape android:shape="rectangle">
+        <solid android:color="@color/ios_cell" />
+        <corners android:radius="14dp" />
+    </shape>
+</inset>

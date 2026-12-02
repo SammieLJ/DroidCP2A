@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS slider: 4dp track, filled part in system blue -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background" android:gravity="center_vertical|fill_horizontal">
+        <shape android:shape="rectangle"><solid android:color="@color/ios_fill_strong" /><corners android:radius="2dp" /><size android:height="4dp" /></shape>
+    </item>
+    <item android:id="@android:id/progress" android:gravity="center_vertical|fill_horizontal">
+        <scale android:scaleWidth="100%">
+            <shape android:shape="rectangle"><solid android:color="@color/ios_blue" /><corners android:radius="2dp" /><size android:height="4dp" /></shape>
+        </scale>
+    </item>
+</layer-list>
