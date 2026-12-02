@@ -858,11 +858,15 @@ object SessionController {
                 bluetoothServer?.stop()
                 bluetoothClient?.start(singleAttempt = true)
             }
-            Iap2ConnectionRole.PHONE_SOURCE_CLIENT -> {
-                // Native head units are the RFCOMM server; do not start a competing phone-side listener.
+            Iap2ConnectionRole.NATIVE_DUAL_ROLE -> {
+                // The RFCOMM direction of this head unit is not known: dial its ...caff service and also keep our ...cafe
+                // listener published. BtSessionGate lets only one of the two links become the session (as in upstream).
+                // Stopping the listener here made a head unit that dials the phone (Geely CityRay suspected) unable to connect.
                 bluetoothClient?.stop()
-                bluetoothServer?.stop()
-                Iap2Diagnostics.stage(::appendLog, "BLUETOOTH_BOOTSTRAP", "outbound_iap2_client")
+                Iap2Diagnostics.stage(::appendLog, "BLUETOOTH_BOOTSTRAP", "dual_role")
+                if (bluetoothServer?.start() != true) {
+                    Iap2Diagnostics.stage(::appendLog, "BLUETOOTH_BOOTSTRAP", "inbound_listener_start_failed")
+                }
                 if (bluetoothClient?.start() != true) {
                     Iap2Diagnostics.stage(::appendLog, "BLUETOOTH_BOOTSTRAP", "outbound_client_start_failed")
                 }
